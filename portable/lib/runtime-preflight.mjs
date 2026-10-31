@@ -8,15 +8,17 @@ import { promisify } from 'node:util';
 export function supportsNode(version) {
   const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(version));
   if (!match) return false;
-  const [, major, minor] = match.map(Number);
-  return (major === 24 && minor >= 16) || major > 26 || (major === 26 && minor >= 1);
+  const [, major, minor, patch] = match.map(Number);
+  if (major === 24) return minor > 22 || (minor === 22 && patch >= 1);
+  if (major === 26) return minor > 12 || (minor === 12 && patch >= 1);
+  return major > 26;
 }
 
 export function validateRuntime({ nodeVersion, expected, installed, filesystem, platform, installedPlatform, arch }) {
   if (platform === 'win32' && !['NTFS','EXFAT'].includes(String(filesystem).toUpperCase())) {
     throw new Error(`Windows requires NTFS or exFAT; detected ${filesystem || 'unknown filesystem'}. FAT32 is not supported. Your data has not been changed.`);
   }
-  if (!supportsNode(nodeVersion)) throw new Error(`OpenClaw requires Node >=24.16.0 <25 or >=26.1.0; found ${nodeVersion}. Extract a fresh full release; do not mix old and new app folders.`);
+  if (!supportsNode(nodeVersion)) throw new Error(`OpenClaw requires Node >=24.22.1 <25 or >=26.12.1; found ${nodeVersion}. Extract a fresh full release; do not mix old and new app folders.`);
   if (!expected || expected !== installed) throw new Error(`OpenClaw version mismatch: expected ${expected}, found ${installed || 'missing'}. Extract a fresh full release or run setup.`);
   if (arch && installedPlatform !== `${platform}-${arch}`) throw new Error('Native runtime platform mismatch. Prepare Windows and macOS in separate folders with their own setup script.');
 }

@@ -18,7 +18,7 @@ NC='\033[0m'
 BOLD='\033[1m'
 DIM='\033[2m'
 
-NODE_VER="v24.16.0"
+NODE_VER="v24.22.1"
 MIRROR="https://registry.npmmirror.com"
 NODE_MIRROR="https://npmmirror.com/mirrors/node"
 

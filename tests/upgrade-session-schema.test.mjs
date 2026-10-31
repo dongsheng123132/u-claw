@@ -24,11 +24,11 @@ test('fresh state needs no doctor or migration writes',async t=>{
   assert.deepEqual(await readdir(root),[]);
 });
 test('current schema skips doctor',async t=>{
-  const {root}=await fixture(t,24);
+  const {root}=await fixture(t,25);
   assert.deepEqual(await upgradeSessionSchema(root,()=>assert.fail('doctor called')), {upgraded:false});
 });
 test('newer saved state rejects downgrade',async t=>{
-  const {root}=await fixture(t,25);
+  const {root}=await fixture(t,26);
   await assert.rejects(upgradeSessionSchema(root,()=>assert.fail('doctor called')),/newer OpenClaw/);
 });
 test('migration backs up committed SQLite and config before doctor, then checks result',async t=>{
@@ -40,10 +40,10 @@ test('migration backs up committed SQLite and config before doctor, then checks 
     const snapshot=new DatabaseSync(join(saved,'database-0.sqlite'),{readOnly:true});
     assert.equal(snapshot.prepare('PRAGMA user_version').get().user_version,19);
     assert.equal(snapshot.prepare('SELECT value FROM preserved').get().value,'keep this session');snapshot.close();
-    const db=new DatabaseSync(file);db.exec('PRAGMA user_version=24');db.close();
+    const db=new DatabaseSync(file);db.exec('PRAGMA user_version=25');db.close();
   });
   assert.equal(result.upgraded,true);
-  assert.equal((await inspectAgentSchemas(state))[0].version,24);
+  assert.equal((await inspectAgentSchemas(state))[0].version,25);
 });
 test('failed or incomplete doctor never reports success and retains backup',async t=>{
   const {root}=await fixture(t,19);

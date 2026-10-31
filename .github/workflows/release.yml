@@ -19,7 +19,7 @@ jobs:
           ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-node@v4
         with:
-          node-version: 24.16.0
+          node-version: 24.22.1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'

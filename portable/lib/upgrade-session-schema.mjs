@@ -1,4 +1,4 @@
-// OpenClaw 2026.10.2 refuses legacy agent schemas until its official doctor runs.
+// OpenClaw 2026.10.9 refuses legacy agent schemas until its official doctor runs.
 // Run after the launcher instance lock, before Config Center or Gateway can write.
 import { DatabaseSync, backup } from 'node:sqlite';
 import { readdir, mkdir, copyFile, rename, open, writeFile } from 'node:fs/promises';
@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 
-const SCHEMA_VERSION = 24; // Contract of the pinned OpenClaw 2026.10.2 runtime.
+const SCHEMA_VERSION = 25; // Contract of the pinned OpenClaw 2026.10.9 runtime.
 export async function inspectAgentSchemas(state) {
   const base = join(state, 'agents');
   if (!existsSync(base)) return [];
@@ -49,7 +49,7 @@ export async function upgradeSessionSchema(root, doctor = runDoctor) {
   const state = join(root, 'data/.openclaw');
   const schemas = await inspectAgentSchemas(state);
   if (!schemas.some(item => item.version < SCHEMA_VERSION)) return { upgraded: false };
-  const backupDir = join(root, 'data/backups', 'before-core-2026.10.2-' + randomUUID());
+  const backupDir = join(root, 'data/backups', 'before-core-2026.10.9-' + randomUUID());
   await mkdir(backupDir, { recursive: true });
   await copyFile(join(state, 'openclaw.json'), join(backupDir, 'openclaw.json'));
   // SQLite backup includes committed WAL pages; a plain file copy would not.
@@ -64,7 +64,7 @@ export async function upgradeSessionSchema(root, doctor = runDoctor) {
   await writeFile(join(backupDir, 'manifest.json'), JSON.stringify({config:'openclaw.json',databases:files.map((file,index)=>({original:file,backup:`database-${index}.sqlite`}))}, null, 2));
   const logs = join(root, 'data/logs');
   await mkdir(logs, { recursive: true });
-  console.log(`Upgrading saved sessions for OpenClaw 2026.10.2. This can take several minutes. Backup: ${backupDir}`);
+  console.log(`Upgrading saved sessions for OpenClaw 2026.10.9. This can take several minutes. Backup: ${backupDir}`);
   await doctor(root, join(logs, 'session-upgrade.log'));
   if ((await inspectAgentSchemas(state)).some(item => item.version < SCHEMA_VERSION)) throw new Error('Session upgrade incomplete. See data/logs/session-upgrade.log; your pre-upgrade backup has been retained.');
   return { upgraded: true, backupDir };

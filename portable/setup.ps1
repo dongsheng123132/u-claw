@@ -1,6 +1,6 @@
 param([switch]$AllPlatforms)
 $ErrorActionPreference = 'Stop'
-$nodeVersion = "v24.16.0"
+$nodeVersion = "v24.22.1"
 if ($AllPlatforms) { throw 'Prepare macOS separately with setup.sh on a Mac; native dependencies cannot be shared with Windows.' }
 $coreDir = Join-Path $PSScriptRoot 'app/core'
 $nodeDir = Join-Path $PSScriptRoot 'app/runtime/node-win-x64'
@@ -47,9 +47,11 @@ foreach ($patch in @('patch-managed-browser-root.mjs','patch-device-pairing-retr
     & $nodeExe (Join-Path $PSScriptRoot "lib/$patch") $coreDir
     if ($LASTEXITCODE -ne 0) { throw "Runtime patch failed: $patch" }
 }
-& $nodeExe --check (Join-Path $coreDir 'node_modules/openclaw/dist/chrome-D7PwFEoa.mjs')
+& $nodeExe --check (Join-Path $coreDir 'node_modules/openclaw/dist/chrome-IDR7c0-o.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'Browser runtime syntax check failed' }
 & $nodeExe --check (Join-Path $coreDir 'node_modules/@openclaw/fs-safe/dist/replace-file.js')
 if ($LASTEXITCODE -ne 0) { throw 'Filesystem runtime syntax check failed' }
+& $nodeExe --check (Join-Path $coreDir 'node_modules/@openclaw/fs-safe/dist/hardlink-fallback.js')
+if ($LASTEXITCODE -ne 0) { throw 'Filesystem fallback syntax check failed' }
 [IO.File]::WriteAllText((Join-Path $coreDir '.uclaw-runtime-platform'), 'win32-x64')
 Write-Host "Ready: OpenClaw $pin / Node $nodeVersion. Launch Windows-Start.bat on NTFS or exFAT."

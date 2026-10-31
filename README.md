@@ -292,7 +292,7 @@ MIT 协议，随便复制分发。
 2. 切换淘宝镜像重新安装：`cd portable/app/core && npm install --registry=https://registry.npmmirror.com`
 
 **Q: 电脑已有其他版本的 Node.js，应该用哪个？**
-本版内置并验证的是 **Node.js 24.16.0 + OpenClaw 2026.10.2**。优先使用发行包自带的启动脚本和 Node，不需要更换电脑上的 Node。若运行时缺失，重新解压完整发行包，或从源码运行 `setup.bat` / `setup.sh`；不要单独升级 OpenClaw 后继续沿用旧运行时。
+本版内置的是 **Node.js 24.22.1 + OpenClaw 2026.10.9**。优先使用发行包自带的启动脚本和 Node，不需要更换电脑上的 Node。若运行时缺失，重新解压完整发行包，或从源码运行 `setup.bat` / `setup.sh`；不要单独升级 OpenClaw 后继续沿用旧运行时。
 
 **Q: Mac 上提示 `.toSorted is not a function`？**
 系统旧版 Node.js 被检测到并跳过了内置版本下载，但旧版 Node 不支持 `.toSorted()`（需要 v20+）。删除 runtime 目录让脚本重新下载内置 Node v24：
@@ -606,7 +606,7 @@ Usually caused by a network interruption during `npm install`, leaving `node_mod
 2. Reinstall using China mirror: `cd portable/app/core && npm install --registry=https://registry.npmmirror.com`
 
 **Q: Which Node.js version should I use?**
-This release bundles and validates **Node.js 24.16.0 with OpenClaw 2026.10.2**. Use the bundled launcher and runtime; you do not need to replace your system Node. If runtime files are missing, extract a fresh full release or run `setup.bat` / `setup.sh` from source. Do not upgrade OpenClaw independently of its runtime requirements.
+This release bundles **Node.js 24.22.1 with OpenClaw 2026.10.9**. Use the bundled launcher and runtime; you do not need to replace your system Node. If runtime files are missing, extract a fresh full release or run `setup.bat` / `setup.sh` from source. Do not upgrade OpenClaw independently of its runtime requirements.
 
 **Q: Mac shows `.toSorted is not a function`?**
 Your system Node.js was detected and the bundled version was skipped, but the system version is too old (needs v20+). Delete the runtime folder to re-download the bundled Node v24:

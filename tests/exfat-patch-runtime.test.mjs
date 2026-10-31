@@ -15,10 +15,9 @@ const run = promisify(execFile);
 const vendorFiles = [
   '@openclaw/fs-safe/dist/pinned-write.js',
   '@openclaw/fs-safe/dist/root-write-verification.js',
-  '@openclaw/fs-safe/dist/publish-copy-stage.js',
-  '@openclaw/fs-safe/dist/uclaw-exfat-publish.ps1',
-  'openclaw/dist/openclaw-cli-shim-I4WwJOH3.mjs',
-  'openclaw/dist/diagnostic-stability-bundle-vmtXgIWw.mjs',
+  '@openclaw/fs-safe/dist/hardlink-fallback.js',
+  'openclaw/dist/openclaw-cli-shim-LRKaYTVB.mjs',
+  'openclaw/dist/diagnostic-stability-bundle-DcoVIIR7.mjs',
 ];
 
 test('release patch is idempotent and rejects vendor drift before writing', { skip }, () => {
@@ -52,10 +51,10 @@ for (const mode of ['strict', 'verify-content-with-lock']) {
         import {pathToFileURL} from 'node:url';
         const [core,state]=process.argv.slice(1);
         const load=name=>import(pathToFileURL(path.join(core,'node_modules/openclaw/dist',name)));
-        const shim=await load('openclaw-cli-shim-I4WwJOH3.mjs');
+        const shim=await load('openclaw-cli-shim-LRKaYTVB.mjs');
         for(let n=0;n<2;n++) await shim.r({stateDir:state,invocation:{command:process.execPath,args:['--version'],env:{}}});
         assert.match(fs.readFileSync(path.join(state,'tmp/agent-cli/openclaw.cmd'),'utf8'),/--version/);
-        const diagnostic=await load('diagnostic-stability-bundle-vmtXgIWw.mjs');
+        const diagnostic=await load('diagnostic-stability-bundle-DcoVIIR7.mjs');
         const result=diagnostic.c({stateDir:state,reason:'startup-regression',includeEmpty:true});
         if(result.status!=='written') throw result.error || Error(result.status);
         assert.equal(JSON.parse(fs.readFileSync(result.path,'utf8')).reason,'startup-regression');
