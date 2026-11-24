@@ -559,30 +559,46 @@ export async function getBalance(deps = {}) {
     ]);
 
     if (!subRes.ok) return { ok: false, error: `查询余额失败：HTTP ${subRes.status}` };
-    if (!usageRes.ok) return { ok: false, error: `查询用量失败：HTTP ${usageRes.status}` };
 
     const sub = subRes.body || {};
-    const usage = usageRes.body || {};
 
-    const hardLimitUsd = Number(sub.hard_limit_usd);
-    const totalUsageUsd = Number(usage.total_usage) / 100;
-    if (!Number.isFinite(hardLimitUsd) || !Number.isFinite(totalUsageUsd)) {
+    // 空值必须先排掉：Number(null) / Number('') 都是 0，会被误当成「余额真的是 0」。
+    function toNumber(value) {
+      if (value === null || value === undefined || value === '') return NaN;
+      return Number(value);
+    }
+
+    const hardLimitUsd = toNumber(sub.hard_limit_usd);
+    if (!Number.isFinite(hardLimitUsd)) {
       return { ok: false, error: '余额返回格式不认识' };
     }
 
-    // 剩余只看 hard_limit_usd；欠费时它是负数，界面上按 0 展示。
+    // usage 只用来展示「已用」：它超时/格式异常不能把余额本身也弄成查不到。
+    let usedUsd = null;
+    if (usageRes.ok) {
+      const usage = usageRes.body || {};
+      const cents = toNumber(usage.total_usage);
+      if (Number.isFinite(cents)) usedUsd = cents / 100;
+    }
+
+    // 剩余只看 hard_limit_usd；欠费时它是负数，界面按 0 展示，但原始值一并带回便于排查。
     const remainingUsd = Math.max(0, hardLimitUsd);
-    const systemGrantedUsd = Number(sub.system_hard_limit_usd);
-    const grantedUsd = Number.isFinite(systemGrantedUsd) ? systemGrantedUsd : hardLimitUsd + totalUsageUsd;
+    // system_hard_limit_usd 只当「服务端给的已发额度」，**不要**解释成「历史充值总额」——
+    // 赠送/扣款/退款/额度迁移都会让它偏离实付金额（2026-11-24 审核意见）。
+    const systemGrantedUsd = toNumber(sub.system_hard_limit_usd);
+    const grantedUsd = Number.isFinite(systemGrantedUsd)
+      ? systemGrantedUsd
+      : (usedUsd == null ? null : hardLimitUsd + usedUsd);
     return {
       ok: true,
       remainingUsd,
-      usedUsd: totalUsageUsd,
+      rawRemainingUsd: hardLimitUsd,
+      usedUsd,
       grantedUsd,
       // quota 是服务端的内部单位，界面上按「可用 token 数」展示更直观
       remainingQuota: Math.round(remainingUsd * QUOTA_PER_USD),
-      usedQuota: Math.round(totalUsageUsd * QUOTA_PER_USD),
-      grantedQuota: Math.round(grantedUsd * QUOTA_PER_USD),
+      usedQuota: usedUsd == null ? null : Math.round(usedUsd * QUOTA_PER_USD),
+      grantedQuota: grantedUsd == null ? null : Math.round(grantedUsd * QUOTA_PER_USD),
     };
   } catch (error) {
     return { ok: false, error: describeError(error) };

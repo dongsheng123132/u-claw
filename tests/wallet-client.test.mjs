@@ -663,6 +663,35 @@ test('getBalance: billing 接口挂了要如实报失败，不能把余额显示
   assert.match(r.error, /HTTP 404/);
 });
 
+test('getBalance: usage 超时/报错时不阻断余额展示，已用标为未知', async () => {
+  const store = createMemoryWalletStore({ apiKey: 'sk-old' });
+  const fetchImpl = async (url) => {
+    const u = String(url);
+    if (u.includes('/v1/dashboard/billing/subscription')) {
+      return { ok: true, status: 200, json: async () => ({ hard_limit_usd: 12.5 }) };
+    }
+    return { ok: false, status: 504, json: async () => ({}) };
+  };
+  const r = await getBalance({ store, fetch: fetchImpl, today: '2026-11-24' });
+  assert.equal(r.ok, true, '余额查询不能因为 usage 失败而失败');
+  assert.equal(r.remainingUsd, 12.5);
+  assert.equal(r.usedUsd, null, '用量拿不到就标未知，不能填 0');
+});
+
+test('getBalance: system_hard_limit_usd 为空不算 0', async () => {
+  const store = createMemoryWalletStore({ apiKey: 'sk-old' });
+  const fetchImpl = async (url) => {
+    const u = String(url);
+    if (u.includes('/v1/dashboard/billing/subscription')) {
+      return { ok: true, status: 200, json: async () => ({ hard_limit_usd: 5, system_hard_limit_usd: null }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ total_usage: 100 }) };
+  };
+  const r = await getBalance({ store, fetch: fetchImpl, today: '2026-11-24' });
+  assert.equal(r.ok, true);
+  assert.equal(r.grantedUsd, 6, 'null 应回退到 剩余+已用，而不是被 Number(null)=0 吃掉');
+});
+
 test('getBalance: 返回格式不认识时报错，不许拿 NaN 去显示', async () => {
   const store = createMemoryWalletStore({ apiKey: 'sk-old' });
   const r = await getBalance({
