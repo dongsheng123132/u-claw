@@ -692,6 +692,53 @@ test('getBalance: system_hard_limit_usd 为空不算 0', async () => {
   assert.equal(r.grantedUsd, 6, 'null 应回退到 剩余+已用，而不是被 Number(null)=0 吃掉');
 });
 
+// 边界（2026-11-24 Sol 验收要求）：极小余额/欠费/字段缺失/usage 抛异常，都不许被换算成 0 或拖挂余额。
+test('getBalance: 极小余额 0.000002 保留为 1 quota，不格式化成 0 后就当没有余额', async () => {
+  const store = createMemoryWalletStore({ apiKey: 'sk-old' });
+  const fetchImpl = async (url) => String(url).includes('subscription')
+    ? { ok: true, status: 200, json: async () => ({ hard_limit_usd: 0.000002, system_hard_limit_usd: 0.000002 }) }
+    : { ok: true, status: 200, json: async () => ({ total_usage: 0 }) };
+  const r = await getBalance({ store, fetch: fetchImpl, today: '2026-11-24' });
+  assert.equal(r.ok, true);
+  assert.equal(r.remainingQuota, 1, '0.000002 USD × 500000 = 1 quota');
+  assert.ok(r.remainingUsd > 0, '有余额就不能等于 0');
+});
+
+test('getBalance: 欠费（hard 为负）保留原始负数，界面钳零不影响原始值', async () => {
+  const store = createMemoryWalletStore({ apiKey: 'sk-old' });
+  const fetchImpl = async (url) => String(url).includes('subscription')
+    ? { ok: true, status: 200, json: async () => ({ hard_limit_usd: -3.5, system_hard_limit_usd: 20 }) }
+    : { ok: true, status: 200, json: async () => ({ total_usage: 2350 }) };
+  const r = await getBalance({ store, fetch: fetchImpl, today: '2026-11-24' });
+  assert.equal(r.ok, true);
+  assert.equal(r.remainingUsd, 0, '界面口径钳到 0');
+  assert.equal(r.rawRemainingUsd, -3.5, '原始负数必须保留，便于排查欠费');
+});
+
+test('getBalance: usage 请求抛异常也不阻断余额', async () => {
+  const store = createMemoryWalletStore({ apiKey: 'sk-old' });
+  const fetchImpl = async (url) => {
+    if (String(url).includes('subscription')) return { ok: true, status: 200, json: async () => ({ hard_limit_usd: 8 }) };
+    throw new Error('socket hang up');
+  };
+  const r = await getBalance({ store, fetch: fetchImpl, today: '2026-11-24' });
+  assert.equal(r.ok, true, 'usage 抛异常不能把余额一起变成失败');
+  assert.equal(r.remainingUsd, 8);
+  assert.equal(r.usedUsd, null);
+});
+
+test('getBalance: hard_limit_usd 缺失/空串时明确报错，不当成 0', async () => {
+  for (const bad of [{}, { hard_limit_usd: null }, { hard_limit_usd: '' }]) {
+    const store = createMemoryWalletStore({ apiKey: 'sk-old' });
+    const fetchImpl = async (url) => String(url).includes('subscription')
+      ? { ok: true, status: 200, json: async () => bad }
+      : { ok: true, status: 200, json: async () => ({ total_usage: 0 }) };
+    const r = await getBalance({ store, fetch: fetchImpl, today: '2026-11-24' });
+    assert.equal(r.ok, false, `payload ${JSON.stringify(bad)} 必须报错`);
+    assert.match(r.error, /格式不认识/);
+  }
+});
+
 test('getBalance: 返回格式不认识时报错，不许拿 NaN 去显示', async () => {
   const store = createMemoryWalletStore({ apiKey: 'sk-old' });
   const r = await getBalance({

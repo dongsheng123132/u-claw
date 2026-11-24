@@ -553,10 +553,17 @@ export async function getBalance(deps = {}) {
     // 换算：500,000 quota = $1（见虾盘云 docs/api.md）
     // 走 fetchWithFailover：主端点抖动/被 SNI reset 时自动切国际站，好 key 不再被误拒。
     const authHeader = { Authorization: `Bearer ${state.apiKey}` };
-    const [subRes, usageRes] = await Promise.all([
+    // usage 只影响「已用」显示，它失败（含抛异常）不能把余额一起拖挂，所以用 allSettled。
+    const [subSettled, usageSettled] = await Promise.allSettled([
       fetchWithFailover('/v1/dashboard/billing/subscription', { headers: authHeader }, { fetch: fetchImpl, configPath: deps.configPath }),
       fetchWithFailover(`/v1/dashboard/billing/usage?start_date=2020-01-01&end_date=${today}`, { headers: authHeader }, { fetch: fetchImpl, configPath: deps.configPath }),
     ]);
+
+    if (subSettled.status === 'rejected') {
+      return { ok: false, error: `查询余额失败：${describeError(subSettled.reason)}` };
+    }
+    const subRes = subSettled.value;
+    const usageRes = usageSettled.status === 'fulfilled' ? usageSettled.value : null;
 
     if (!subRes.ok) return { ok: false, error: `查询余额失败：HTTP ${subRes.status}` };
 
@@ -575,7 +582,7 @@ export async function getBalance(deps = {}) {
 
     // usage 只用来展示「已用」：它超时/格式异常不能把余额本身也弄成查不到。
     let usedUsd = null;
-    if (usageRes.ok) {
+    if (usageRes && usageRes.ok) {
       const usage = usageRes.body || {};
       const cents = toNumber(usage.total_usage);
       if (Number.isFinite(cents)) usedUsd = cents / 100;
