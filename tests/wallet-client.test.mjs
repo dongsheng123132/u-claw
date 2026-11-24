@@ -16,6 +16,8 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync, chmodSync, mkdirSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import os from 'node:os';
+import path from 'node:path';
+import fsp from 'node:fs/promises';
 import {
   claimWallet,
   getBalance,
@@ -737,6 +739,42 @@ test('getBalance: hard_limit_usd 缺失/空串时明确报错，不当成 0', as
     assert.equal(r.ok, false, `payload ${JSON.stringify(bad)} 必须报错`);
     assert.match(r.error, /格式不认识/);
   }
+});
+
+// 端点口径闸门（2026-11-24 Sol 验收要求）：直连 new-api 的端点返回的是「已发总额」，
+// 同名字段不同义。自定义端点不声明 balanceMode=compat 就不许显示数字。
+test('getBalance: 自定义 HTTPS 端点未声明 balanceMode=compat 时不显示余额数字', async () => {
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'uclaw-ep-'));
+  const cfg = path.join(dir, 'uclaw-cloud-endpoints.json');
+  await fsp.writeFile(cfg, JSON.stringify({
+    version: 1,
+    endpoints: [{ id: 'self', apiBase: 'https://self.example.com/v1', payBase: 'https://self.example.com' }],
+  }));
+
+  const store = createMemoryWalletStore({ apiKey: 'sk-old' });
+  const fetchImpl = async (url) => String(url).includes('subscription')
+    ? { ok: true, status: 200, json: async () => ({ hard_limit_usd: 270 }) }   // 原生端点的「总额」
+    : { ok: true, status: 200, json: async () => ({ total_usage: 21115 }) };
+  const r = await getBalance({ store, fetch: fetchImpl, today: '2026-11-24', configPath: cfg });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /口径未确认/);
+});
+
+test('getBalance: 自定义端点显式声明 balanceMode=compat 时正常显示余额', async () => {
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'uclaw-ep-'));
+  const cfg = path.join(dir, 'uclaw-cloud-endpoints.json');
+  await fsp.writeFile(cfg, JSON.stringify({
+    version: 1,
+    endpoints: [{ id: 'self', apiBase: 'https://self.example.com/v1', payBase: 'https://self.example.com', balanceMode: 'compat' }],
+  }));
+
+  const store = createMemoryWalletStore({ apiKey: 'sk-old' });
+  const fetchImpl = async (url) => String(url).includes('subscription')
+    ? { ok: true, status: 200, json: async () => ({ hard_limit_usd: 58.849254, system_hard_limit_usd: 270.000002 }) }
+    : { ok: true, status: 200, json: async () => ({ total_usage: 21115.0748 }) };
+  const r = await getBalance({ store, fetch: fetchImpl, today: '2026-11-24', configPath: cfg });
+  assert.equal(r.ok, true);
+  assert.ok(Math.abs(r.remainingUsd - 58.849254) < 1e-9);
 });
 
 test('getBalance: 返回格式不认识时报错，不许拿 NaN 去显示', async () => {

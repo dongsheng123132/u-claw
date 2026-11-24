@@ -35,9 +35,13 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 export const ENDPOINT_CONFIG_FILENAME = 'uclaw-cloud-endpoints.json';
 
 // 内置清单（与 ClawX 的 electron/shared/providers/uclaw-cloud-endpoints.json 保持一致）。
+// balanceMode：该端点返回的 hard_limit_usd 是不是「剩余」口径。
+// 只有虾盘云兼容层（pay-server）会先减掉 total_usage；直连 new-api 的原生端点返回的是「已发总额」，
+// 两者同名不同义。内置端点都是兼容层，声明 compat；自定义端点必须自己声明，否则余额不显示数字
+// （2026-11-24 Sol 验收要求：宁可显示「口径未确认」，也不能把总额当余额）。
 const BUNDLED_ENDPOINTS = Object.freeze([
-  Object.freeze({ id: 'primary', apiBase: 'https://api.u-claw.org.cn/v1', payBase: 'https://api.u-claw.org.cn' }),
-  Object.freeze({ id: 'fallback', apiBase: 'https://api.u-claw.org/v1', payBase: 'https://api.u-claw.org' }),
+  Object.freeze({ id: 'primary', apiBase: 'https://api.u-claw.org.cn/v1', payBase: 'https://api.u-claw.org.cn', balanceMode: 'compat' }),
+  Object.freeze({ id: 'fallback', apiBase: 'https://api.u-claw.org/v1', payBase: 'https://api.u-claw.org', balanceMode: 'compat' }),
 ]);
 
 const PROBE_TIMEOUT_MS = 3000;
@@ -73,6 +77,8 @@ export function loadEndpointCandidates(configPath = join(__dirname, '..', ENDPOI
         id: typeof entry.id === 'string' && entry.id.trim() ? entry.id.trim() : `endpoint-${index + 1}`,
         apiBase,
         payBase,
+        // 自定义端点没显式写 balanceMode: "compat" 就当口径未确认。
+        balanceMode: entry.balanceMode === 'compat' ? 'compat' : undefined,
       }];
     });
     if (candidates.length === 0) throw new Error('no valid HTTPS endpoint');

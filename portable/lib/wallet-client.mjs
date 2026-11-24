@@ -39,7 +39,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readConfigSafe, saveConfigMerged, simplifyPortableConfig, writeConfigAtomic, mergeConfig } from './merge-config.mjs';
-import { fetchWithFailover } from './uclaw-cloud-endpoints.mjs';
+import { fetchWithFailover, loadEndpointCandidates } from './uclaw-cloud-endpoints.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -566,6 +566,22 @@ export async function getBalance(deps = {}) {
     const usageRes = usageSettled.status === 'fulfilled' ? usageSettled.value : null;
 
     if (!subRes.ok) return { ok: false, error: `查询余额失败：HTTP ${subRes.status}` };
+
+    // 端点口径闸门：只有声明 balanceMode=compat 的端点才解释 hard_limit_usd 为「剩余」。
+    // 直连 new-api 的原生端点返回的是「已发总额」，同名字段不同义，宁可不显示数字。
+    const usedEndpoint = subRes.endpointUsed ? new URL(subRes.endpointUsed).origin : '';
+    const mode = (loadEndpointCandidates(deps.configPath) || [])
+      .filter((c) => {
+        try { return new URL(c.apiBase).origin === usedEndpoint; } catch { return false; }
+      })
+      .map((c) => c.balanceMode)[0];
+    if (mode !== 'compat') {
+      return {
+        ok: false,
+        error: '端点余额口径未确认：这个端点没有声明 balanceMode=compat，余额可能显示成「已发总额」，已跳过。聊天功能不受影响。',
+        endpointUsed: subRes.endpointUsed || '',
+      };
+    }
 
     const sub = subRes.body || {};
 
