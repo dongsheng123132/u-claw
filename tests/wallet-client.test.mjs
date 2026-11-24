@@ -591,9 +591,10 @@ test('getBalance: 没有钱包时直接返回失败，不发请求', async () =>
 // 余额走两个 OpenAI 兼容的 billing 接口。这两个接口的形状是 2026-08-23 对着
 // api.u-claw.org.cn 实测出来的——技能文档里写的 /api/usage/token/ 在真环境是 404，
 // 单测全绿也发现不了，只有真打一次才知道（宪法第 5 条）。
-//   剩余 USD = hard_limit_usd - total_usage / 100
+// **剩余 USD = hard_limit_usd**（new-api 给的就是实时剩余，2026-11-24 修正，
+// 见下方事故回归用例）。usage 只用来展示「已用」。
 //   500,000 quota = $1
-test('getBalance: 打 billing 两个接口，按 hard_limit_usd - total_usage/100 算余额', async () => {
+test('getBalance: 余额取 hard_limit_usd 本身，usage 只作展示', async () => {
   const store = createMemoryWalletStore({ apiKey: 'sk-old' });
   const seen = [];
   const fetchImpl = async (url) => {
@@ -611,10 +612,10 @@ test('getBalance: 打 billing 两个接口，按 hard_limit_usd - total_usage/10
 
   const r = await getBalance({ store, fetch: fetchImpl, today: '2026-08-23' });
   assert.equal(r.ok, true);
-  assert.equal(r.grantedUsd, 2);
+  assert.equal(r.remainingUsd, 2, '剩余就是 hard_limit_usd，不能再减 usage');
   assert.equal(r.usedUsd, 0.5);
-  assert.equal(r.remainingUsd, 1.5);
-  assert.equal(r.remainingQuota, 750000, '1.5 USD × 500000 = 750000 quota');
+  assert.equal(r.grantedUsd, 2.5, '无 system_hard_limit_usd 时，已发额 = 剩余 + 已用');
+  assert.equal(r.remainingQuota, 1000000, '2 USD × 500000 = 1000000 quota');
 
   assert.ok(seen.some((u) => u.includes('/v1/dashboard/billing/subscription')));
   assert.ok(
@@ -622,6 +623,33 @@ test('getBalance: 打 billing 两个接口，按 hard_limit_usd - total_usage/10
     'usage 必须带上日期区间，否则服务端只给今天的用量'
   );
   assert.ok(!seen.some((u) => u.includes('/api/usage/token')), '不许再打那个 404 的老接口');
+});
+
+// 2026-11-24 事故回归：客户 11-19 09:53 付了 ¥50，账上确实有 ¥58.85，
+// 客户端却显示 0 —— 因为旧实现算了 58.85 - 211.15 = -152 再 clamp 成 0。
+// 真实数值取自 token 4270（hard_limit_usd=58.84936、total_usage=21115.0642 美分）。
+test('getBalance: 历史消耗超过余额时，余额仍按 hard_limit_usd 显示（2026-11-24 事故）', async () => {
+  const store = createMemoryWalletStore({ apiKey: 'sk-old' });
+  const fetchImpl = async (url) => {
+    const u = String(url);
+    if (u.includes('/v1/dashboard/billing/subscription')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ hard_limit_usd: 58.84936, system_hard_limit_usd: 270.000002 }),
+      };
+    }
+    if (u.includes('/v1/dashboard/billing/usage')) {
+      return { ok: true, status: 200, json: async () => ({ object: 'list', total_usage: 21115.0642 }) };
+    }
+    throw new Error(`不该打这个地址：${u}`);
+  };
+
+  const r = await getBalance({ store, fetch: fetchImpl, today: '2026-11-24' });
+  assert.equal(r.ok, true);
+  assert.ok(Math.abs(r.remainingUsd - 58.84936) < 1e-9, `剩余应为 58.85，实际 ${r.remainingUsd}`);
+  assert.ok(Math.abs(r.grantedUsd - 270.000002) < 1e-9, '已发额优先取 system_hard_limit_usd');
+  assert.ok(Math.abs(r.usedUsd - 211.150642) < 1e-9, '已用 = total_usage/100');
 });
 
 test('getBalance: billing 接口挂了要如实报失败，不能把余额显示成 0', async () => {

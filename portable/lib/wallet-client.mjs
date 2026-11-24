@@ -541,10 +541,15 @@ export async function getBalance(deps = {}) {
   try {
     const today = deps.today || new Date().toISOString().slice(0, 10);
 
-    // 两个 OpenAI 兼容的 billing 接口，实测于 api.u-claw.org.cn（2026-08-23）：
-    //   /v1/dashboard/billing/subscription → { hard_limit_usd }
-    //   /v1/dashboard/billing/usage        → { total_usage }   单位是 USD×100
-    //   剩余 USD = hard_limit_usd - total_usage / 100
+    // 两个 OpenAI 兼容的 billing 接口，实测于 api.u-claw.org.cn：
+    //   /v1/dashboard/billing/subscription → { hard_limit_usd, system_hard_limit_usd }
+    //   /v1/dashboard/billing/usage        → { total_usage }   单位是 USD×100（美分）
+    // **剩余 USD = hard_limit_usd 本身**：虾盘云(new-api)返回的 hard_limit_usd 就是
+    // 实时剩余（每次对话后同步下降），system_hard_limit_usd 才是「已发总额」。
+    // 2026-11-24 修：这里原先又减了一次 total_usage/100，等于双扣 —— 只要历史消耗
+    // 超过当前余额（用久了的 key 几乎必然如此），界面就恒为 0：客户 11-19 付了 ¥50、
+    // 账上确实有 ¥58.85，界面显示 0，被当成「充值没到账」。
+    // U-King 侧（providers.rs）2026-06-17 起就按「hard_limit_usd 即剩余」实现。
     // 换算：500,000 quota = $1（见虾盘云 docs/api.md）
     // 走 fetchWithFailover：主端点抖动/被 SNI reset 时自动切国际站，好 key 不再被误拒。
     const authHeader = { Authorization: `Bearer ${state.apiKey}` };
@@ -565,16 +570,19 @@ export async function getBalance(deps = {}) {
       return { ok: false, error: '余额返回格式不认识' };
     }
 
-    const remainingUsd = hardLimitUsd - totalUsageUsd;
+    // 剩余只看 hard_limit_usd；欠费时它是负数，界面上按 0 展示。
+    const remainingUsd = Math.max(0, hardLimitUsd);
+    const systemGrantedUsd = Number(sub.system_hard_limit_usd);
+    const grantedUsd = Number.isFinite(systemGrantedUsd) ? systemGrantedUsd : hardLimitUsd + totalUsageUsd;
     return {
       ok: true,
       remainingUsd,
       usedUsd: totalUsageUsd,
-      grantedUsd: hardLimitUsd,
+      grantedUsd,
       // quota 是服务端的内部单位，界面上按「可用 token 数」展示更直观
       remainingQuota: Math.round(remainingUsd * QUOTA_PER_USD),
       usedQuota: Math.round(totalUsageUsd * QUOTA_PER_USD),
-      grantedQuota: Math.round(hardLimitUsd * QUOTA_PER_USD),
+      grantedQuota: Math.round(grantedUsd * QUOTA_PER_USD),
     };
   } catch (error) {
     return { ok: false, error: describeError(error) };
