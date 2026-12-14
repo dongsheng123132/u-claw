@@ -2,7 +2,7 @@
   <img src="assets/readme/hero.png" alt="U-Claw 虾盘：把 AI 工作空间装进 U 盘" width="100%" />
 </p>
 
-本项目的官网卡片：[U-Claw 虾盘](https://www.hequbing.com/#p-uclaw)
+本项目在官网的专页：[U-Claw 虾盘](https://www.hequbing.com/projects/uclaw)
 
 <h1 align="center">U-Claw（虾盘）</h1>
 
@@ -727,4 +727,3 @@ Interested? WeChat hecare888 (mention "partnership" for priority response).
 - [U-DSH 便携版](https://github.com/dongsheng123132/u-dsh-deepseek-harness-portable): 解压即用、免安装的 DeepSeek Harness：Windows 与 macOS 同一支盘，会话与配置跟着文件夹走，不写系统盘；内置设备钱包额度，首次启动不需要自己配 Key。
 - [U-Claw Linux 启动盘](https://github.com/dongsheng123132/u-claw-linux): U-Claw 的 Linux 可启动版：把系统、运行时和 AI 工具做进一支盘，插上开机即可用，宿主机什么都不用装。MIT，含构建脚本与验证记录。
 
-全部项目见[官网项目索引](https://www.hequbing.com/#p-uclaw)。
