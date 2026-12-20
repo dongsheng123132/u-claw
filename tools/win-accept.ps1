@@ -26,7 +26,7 @@ param(
     [string]$SourceApp = "",
     [string]$RepoRef = "main",
     # Which GitHub release supplies the runtime when no local one is found.
-    [string]$ReleaseTag = "v2.4.3",
+    [string]$ReleaseTag = "v2.5.0-rc4",
     # Subset of cases to run, e.g. -Cases A,B,D. Default: all six.
     [string[]]$Cases = @('A','B','C','D','E','F')
 )
