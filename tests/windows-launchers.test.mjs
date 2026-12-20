@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, relative, sep } from 'node:path';
 import test from 'node:test';
@@ -172,7 +172,7 @@ function batchFiles(dir = repoRoot, found = []) {
       // portable/app is the downloaded runtime (Node + OpenClaw), not repository content.
       if (dir === join(repoRoot, 'portable') && entry.name === 'app') continue;
       batchFiles(join(dir, entry.name), found);
-    } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.bat')) {
+    } else if (entry.isFile() && /\.(bat|cmd)$/i.test(entry.name)) {
       found.push(join(dir, entry.name));
     }
   }
@@ -184,7 +184,7 @@ function batchFiles(dir = repoRoot, found = []) {
 // is deliberately left untouched. Every *shipped* .bat must be pure ASCII.
 const DEPRECATED_BATCH_FILES = new Set(['u-claw-app/setup.bat']);
 
-test('every .bat in the repo is BOM-free, pure ASCII and CRLF (cmd.exe mis-parses UTF-8 on GBK Windows)', () => {
+test('every .bat/.cmd in the repo is BOM-free, pure ASCII and CRLF (cmd.exe mis-parses UTF-8 on GBK Windows)', () => {
   // Non-ASCII bytes in a .bat get read as GBK by Chinese Windows cmd.exe, which
   // garbles parsing ("usebackq is not a command"). Chinese UX must live in the
   // node tools' stdout (rendered fine under chcp 65001), never in the .bat itself.
@@ -193,7 +193,7 @@ test('every .bat in the repo is BOM-free, pure ASCII and CRLF (cmd.exe mis-parse
   const files = batchFiles();
   const names = files.map((file) => relative(repoRoot, file).split(sep).join('/'));
   assert.ok(files.length >= 10, `expected at least 10 .bat files, walked only ${files.length}: ${names.join(', ')}`);
-  for (const required of ['portable/Windows-Diagnose.bat', 'portable/OpenClaw-CLI.bat', 'portable/lib/wait-gateway.bat']) {
+  for (const required of ['portable/Windows-Diagnose.bat', 'portable/OpenClaw-CLI.bat', 'portable/lib/wait-gateway.bat', 'portable/lib/bin/openclaw.cmd']) {
     assert.ok(names.includes(required), `repo-wide .bat walk missed ${required}`);
   }
   for (const allowlisted of DEPRECATED_BATCH_FILES) {
@@ -269,6 +269,59 @@ test('OpenClaw doctor launcher is read-only (no destructive repair flags)', () =
   assert.doesNotMatch(bat, /doctor[^\n]*--fix/);
   assert.doesNotMatch(bat, /doctor[^\n]*--repair/);
   assert.doesNotMatch(bat, /doctor[^\n]*--force/);
+});
+
+test('Windows helper launchers resolve the v2.5 host engine instead of hardcoding app/', () => {
+  // v2.5 packs app/ into engine-<version>.tar.gz and extracts it to
+  // %LOCALAPPDATA%\U-Claw\<slot>\engine\<version> on first start. The helper
+  // launchers used to look only at <stick>\app\..., so a healthy package showed
+  // "Node runtime not found" in Diagnose/Doctor/IntranetFix/CLI/Menu.
+  assert.ok(existsSync(join(repoRoot, 'portable', 'lib', 'engine-env.bat')));
+  const resolver = readRepoFile('portable', 'lib', 'engine-env.bat');
+  assert.match(resolver, /engine-host\.ps1/);
+  assert.match(resolver, /UCLAW_NODE_BIN/);
+  assert.match(resolver, /UCLAW_CORE_DIR/);
+
+  for (const name of [
+    'OpenClaw-CLI.bat',
+    'OpenClaw-Doctor.bat',
+    'Windows-Diagnose.bat',
+    'Windows-IntranetFix.bat',
+    'Windows-Menu.bat',
+  ]) {
+    const bat = readRepoFile('portable', name);
+    assert.match(
+      bat,
+      /call "%UCLAW_DIR%lib\\engine-env\.bat"/,
+      `${name} must resolve the engine through lib/engine-env.bat`,
+    );
+    assert.match(bat, /%UCLAW_NODE_BIN%/, `${name} must use the resolved node`);
+  }
+
+  assert.match(readRepoFile('portable', 'OpenClaw-Doctor.bat'), /%UCLAW_OPENCLAW_MJS%/);
+  const cli = readRepoFile('portable', 'OpenClaw-CLI.bat');
+  assert.match(cli, /lib\\bin;/, 'CLI must put the openclaw.cmd wrapper on PATH');
+  assert.match(cli, /UCLAW_OPENCLAW_MJS/, 'CLI must verify the resolved OpenClaw entry point');
+  const wrapper = readRepoFile('portable', 'lib', 'bin', 'openclaw.cmd');
+  assert.match(wrapper, /engine-env\.bat/);
+  assert.match(wrapper, /"%UCLAW_NODE_BIN%" "%UCLAW_OPENCLAW_MJS%" %\*/);
+  assert.match(
+    readRepoFile('portable', 'Windows-Diagnose.bat'),
+    /%UCLAW_CORE_DIR%/,
+    'Diagnose must test the resolved engine core, not the removed app/ tree',
+  );
+  assert.match(
+    readRepoFile('portable', 'Windows-Menu.bat'),
+    /UCLAW_ENGINE_SOURCE/,
+    'Menu must know whether the engine is pinned before offering npm updates',
+  );
+});
+
+test('Open-app launcher resolves the host engine and the package-root shell', () => {
+  const ps1 = readRepoFile('portable', 'lib', 'open-app.ps1');
+  assert.match(ps1, /function Get-EngineNodeBin/);
+  assert.match(ps1, /UCLAW_NODE_BIN/);
+  assert.match(ps1, /Join-Path \$UclawRoot 'U-Claw-Shell\.exe'/);
 });
 
 // cmd.exe treats ')' as the end of an IF/FOR ( ... ) block, so an unescaped paren in

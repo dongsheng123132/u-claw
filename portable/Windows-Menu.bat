@@ -4,17 +4,20 @@ chcp 65001 >nul 2>&1
 title U-Claw Menu
 
 set "UCLAW_DIR=%~dp0"
-set "APP_DIR=%UCLAW_DIR%app"
+call "%UCLAW_DIR%lib\engine-env.bat"
+set "APP_DIR=%UCLAW_APP_DIR%"
+set "OPENCLAW_VERSION="
+if exist "%UCLAW_DIR%OPENCLAW_VERSION" set /p OPENCLAW_VERSION=<"%UCLAW_DIR%OPENCLAW_VERSION"
 
 REM Migration shim: rename old core-win to core for existing USB users
 if exist "%APP_DIR%\core-win" if not exist "%APP_DIR%\core" ren "%APP_DIR%\core-win" core
 
-set "CORE_DIR=%APP_DIR%\core"
+set "CORE_DIR=%UCLAW_CORE_DIR%"
 set "DATA_DIR=%UCLAW_DIR%data"
 set "STATE_DIR=%DATA_DIR%\.openclaw"
-set "NODE_DIR=%UCLAW_DIR%app\runtime\node-win-x64"
-set "NODE_BIN=%NODE_DIR%\node.exe"
-set "NPM_BIN=%NODE_DIR%\npm.cmd"
+set "NODE_DIR=%UCLAW_NODE_DIR%"
+set "NODE_BIN=%UCLAW_NODE_BIN%"
+set "NPM_BIN=%UCLAW_NPM_BIN%"
 
 set "OPENCLAW_HOME=%DATA_DIR%"
 set "OPENCLAW_STATE_DIR=%STATE_DIR%"
@@ -24,7 +27,7 @@ REM to avoid OpenClaw/@homebridge ciao crashes during bonjour re-advertise.
 set "OPENCLAW_DISABLE_BONJOUR=1"
 set "PATH=%NODE_DIR%;%PATH%"
 
-set "OPENCLAW_MJS=%CORE_DIR%\node_modules\openclaw\openclaw.mjs"
+set "OPENCLAW_MJS=%UCLAW_OPENCLAW_MJS%"
 set "LOG_DIR=%DATA_DIR%\logs"
 set "BACKUP_DIR=%DATA_DIR%\backups"
 
@@ -358,6 +361,13 @@ goto :menu
 echo.
 echo   === Check for Updates ===
 echo.
+if /i not "%UCLAW_ENGINE_SOURCE%"=="legacy" (
+    echo   This build uses a pinned OpenClaw engine ^(%OPENCLAW_VERSION%^).
+    echo   Download a newer U-Claw package to update; in-place npm update is disabled.
+    echo.
+    pause
+    goto :menu
+)
 if not exist "%CORE_DIR%\node_modules\openclaw\package.json" (
     echo   OpenClaw not installed.
     pause

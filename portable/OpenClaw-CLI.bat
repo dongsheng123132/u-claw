@@ -6,11 +6,12 @@ REM Advanced users: open a console with the portable environment already configu
 REM Reuses the same portable environment as Windows-Start.bat (on-drive Node + on-drive data).
 
 set "UCLAW_DIR=%~dp0"
-set "APP_DIR=%UCLAW_DIR%app"
-set "CORE_DIR=%APP_DIR%\core"
+call "%UCLAW_DIR%lib\engine-env.bat"
+set "APP_DIR=%UCLAW_APP_DIR%"
+set "CORE_DIR=%UCLAW_CORE_DIR%"
 set "DATA_DIR=%UCLAW_DIR%data"
-set "NODE_DIR=%APP_DIR%\runtime\node-win-x64"
-set "NODE_BIN=%NODE_DIR%\node.exe"
+set "NODE_DIR=%UCLAW_NODE_DIR%"
+set "NODE_BIN=%UCLAW_NODE_BIN%"
 
 set "OPENCLAW_HOME=%DATA_DIR%"
 set "OPENCLAW_STATE_DIR=%DATA_DIR%\.openclaw"
@@ -18,7 +19,9 @@ set "OPENCLAW_CONFIG_PATH=%DATA_DIR%\.openclaw\openclaw.json"
 set "OPENCLAW_DISABLE_BONJOUR=1"
 
 REM Put the on-drive node and .bin first on PATH so the openclaw command resolves directly.
-set "PATH=%NODE_DIR%;%CORE_DIR%\node_modules\.bin;%PATH%"
+REM v2.5 engine archives omit node_modules\.bin (exFAT-safe); lib\bin\openclaw.cmd
+REM provides the same command without relying on a generated shim.
+set "PATH=%UCLAW_DIR%lib\bin;%NODE_DIR%;%CORE_DIR%\node_modules\.bin;%PATH%"
 
 if not exist "%NODE_BIN%" (
     echo   [ERROR] Node.js runtime not found
@@ -27,7 +30,7 @@ if not exist "%NODE_BIN%" (
     exit /b 1
 )
 
-if not exist "%CORE_DIR%\node_modules\.bin\openclaw.cmd" (
+if not exist "%UCLAW_OPENCLAW_MJS%" (
     echo   [ERROR] OpenClaw not installed yet
     echo   Please run Windows-Start.bat once first.
     pause

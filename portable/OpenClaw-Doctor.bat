@@ -9,12 +9,13 @@ REM first), otherwise doctor stalls while probing a gateway that is not up yet.
 REM Read-only: we deliberately do NOT pass --fix/--repair/--force.
 
 set "UCLAW_DIR=%~dp0"
-set "APP_DIR=%UCLAW_DIR%app"
-set "CORE_DIR=%APP_DIR%\core"
+call "%UCLAW_DIR%lib\engine-env.bat"
+set "APP_DIR=%UCLAW_APP_DIR%"
+set "CORE_DIR=%UCLAW_CORE_DIR%"
 set "DATA_DIR=%UCLAW_DIR%data"
 set "STATE_DIR=%DATA_DIR%\.openclaw"
-set "NODE_BIN=%APP_DIR%\runtime\node-win-x64\node.exe"
-set "OPENCLAW_MJS=%CORE_DIR%\node_modules\openclaw\openclaw.mjs"
+set "NODE_BIN=%UCLAW_NODE_BIN%"
+set "OPENCLAW_MJS=%UCLAW_OPENCLAW_MJS%"
 
 set "OPENCLAW_HOME=%DATA_DIR%"
 set "OPENCLAW_STATE_DIR=%STATE_DIR%"
@@ -28,7 +29,7 @@ if not exist "%NODE_BIN%" (
     exit /b 1
 )
 if not exist "%OPENCLAW_MJS%" (
-    echo   [ERROR] OpenClaw runtime not found ^(app\core\node_modules\openclaw^).
+    echo   [ERROR] OpenClaw runtime not found ^(engine cache or app\core\node_modules\openclaw^).
     echo.
     pause
     exit /b 1

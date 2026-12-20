@@ -28,6 +28,18 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Use the Windows-native bsdtar explicitly. On machines with Git for Windows on
+# PATH, `tar.exe` can be GNU tar, which treats "D:\..." as a remote host
+# ("Cannot connect to D: resolve failed") and makes every host install fall back
+# to an online setup. Prefer %SystemRoot%\System32\tar.exe; if only GNU tar is
+# available, add --force-local so drive letters stay local paths.
+$script:TarExe = Join-Path $env:SystemRoot 'System32\tar.exe'
+if (-not (Test-Path -LiteralPath $script:TarExe -PathType Leaf)) { $script:TarExe = 'tar.exe' }
+$script:TarArgs = @()
+if ($script:TarExe -eq 'tar.exe') {
+    try { if ((& $script:TarExe --version 2>$null) -match 'GNU tar') { $script:TarArgs = @('--force-local') } } catch { }
+}
+
 function Emit([string]$Key, [string]$Value) {
     [Console]::Out.WriteLine($Key + '=' + $Value)
 }
@@ -272,7 +284,9 @@ function Install-Engine([string]$Target) {
         }
         if (Test-Path -LiteralPath $tmp) { Remove-Item -Recurse -Force -LiteralPath $tmp }
         New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-        & tar.exe -xzf $archive -C $tmp 2>$null
+        $tarArgs = @($script:TarArgs)
+        Note ('extracting with ' + $script:TarExe)
+        & $script:TarExe @tarArgs -xzf $archive -C $tmp 2>$null
         if ($LASTEXITCODE -ne 0) { throw ('tar exit ' + $LASTEXITCODE) }
         Write-EngineManifest $tmp
         # runtime-requirements.mjs runs against the engine root and needs the pin file there.
@@ -304,8 +318,11 @@ if (-not (Test-EngineInstalled $target)) {
         if (Test-EngineInstalled $target -or (Install-Engine $target)) {
             $source = 'drive'
         } else {
-            Emit 'UCLAW_ENGINE_SOURCE' 'usb'
-            Emit 'UCLAW_ENGINE_ROOT' $rootFull
+            # Archive present but neither host nor stick install worked. Never fall
+            # through to the loose tree: that turns a copy/extract failure into a
+            # surprise online setup (and hides the real error from the user).
+            Emit 'UCLAW_ENGINE_SOURCE' 'broken'
+            Emit 'UCLAW_ENGINE_ARCHIVE' $archive
             exit 0
         }
     } else {

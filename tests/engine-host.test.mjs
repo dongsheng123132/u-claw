@@ -40,6 +40,25 @@ test('engine-host.ps1 declares host/drive modes, lock, checksum and manifest', (
   assert.match(ps1, /UCLAW_ENGINE_SOURCE' 'broken'/, 'damaged archive must not look like legacy');
 });
 
+test('engine-host.ps1 prefers Windows bsdtar and never falls back to an online setup', () => {
+  // Windows machines with Git for Windows on PATH can resolve `tar.exe` to GNU tar,
+  // which interprets "D:\..." as a remote host and fails with "Cannot connect to D".
+  // That used to fall through to the loose-tree branch and download the runtime.
+  const ps1 = read('portable', 'lib', 'engine-host.ps1');
+  assert.match(ps1, /SystemRoot/, 'must locate the Windows-native tar');
+  assert.match(ps1, /System32\\tar\.exe/);
+  assert.match(ps1, /--force-local/, 'GNU tar needs --force-local for drive letters');
+  assert.doesNotMatch(ps1, /& tar\.exe -xzf/, 'must not invoke whatever tar.exe is on PATH');
+  const fallbackStart = ps1.indexOf("elseif ($mode -ne 'drive')");
+  const fallbackEnd = ps1.indexOf('} else {', fallbackStart);
+  assert.ok(fallbackStart > 0 && fallbackEnd > fallbackStart);
+  const fallback = ps1.slice(fallbackStart, fallbackEnd);
+  assert.doesNotMatch(fallback, /UCLAW_ENGINE_SOURCE' 'usb'/,
+    'an archive that cannot install must be reported as broken, not as a loose USB tree');
+  assert.ok(ps1.indexOf("UCLAW_ENGINE_SOURCE' 'broken'", fallbackStart) > fallbackStart,
+    'the fallback must end in the broken-archive branch');
+});
+
 test('engine-host.sh mirrors the same contract on macOS', () => {
   const sh = read('portable', 'lib', 'engine-host.sh');
   for (const marker of ['UCLAW_ENGINE_MODE', 'host|drive|auto', 'Library/Caches', 'manifest.json',

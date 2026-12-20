@@ -4,6 +4,11 @@ chcp 65001 >nul 2>&1
 title U-Claw - Diagnostic Tool
 
 set "UCLAW_DIR=%~dp0"
+call "%UCLAW_DIR%lib\engine-env.bat"
+set "APP_DIR=%UCLAW_APP_DIR%"
+set "CORE_DIR=%UCLAW_CORE_DIR%"
+set "NODE_BIN=%UCLAW_NODE_BIN%"
+set "OPENCLAW_MJS=%UCLAW_OPENCLAW_MJS%"
 set "LOG_FILE=%UCLAW_DIR%diagnostic-log.txt"
 
 echo.
@@ -28,7 +33,7 @@ echo. >> "%LOG_FILE%"
 
 REM 1. Check Node.js
 echo [1/7] Checking Node.js runtime...
-set "NODE_BIN=%UCLAW_DIR%app\runtime\node-win-x64\node.exe"
+REM NODE_BIN and CORE_DIR come from lib\engine-env.bat (v2.5 host engine).
 set "ERROR_COUNT=0"
 if exist "%NODE_BIN%" (
     echo   [OK] Node.js found >> "%LOG_FILE%"
@@ -44,11 +49,11 @@ if exist "%NODE_BIN%" (
 )
 
 REM Migration shim: rename old core-win to core for existing USB users
-if exist "%UCLAW_DIR%app\core-win" if not exist "%UCLAW_DIR%app\core" ren "%UCLAW_DIR%app\core-win" core
+if exist "%APP_DIR%\core-win" if not exist "%APP_DIR%\core" ren "%APP_DIR%\core-win" core
 
 REM 2. Check core directory
 echo [2/7] Checking dependency directory...
-set "CORE_DIR=%UCLAW_DIR%app\core"
+REM CORE_DIR comes from lib\engine-env.bat.
 if exist "%CORE_DIR%" (
     echo   [OK] core directory exists >> "%LOG_FILE%"
     echo   [OK] Dependency directory: OK
@@ -71,7 +76,7 @@ if exist "%CORE_DIR%\node_modules" (
 
 REM 4. Check OpenClaw
 echo [4/7] Checking OpenClaw core files...
-set "OPENCLAW_MJS=%CORE_DIR%\node_modules\openclaw\openclaw.mjs"
+REM OPENCLAW_MJS comes from lib\engine-env.bat.
 if exist "%OPENCLAW_MJS%" (
     echo   [OK] openclaw.mjs found >> "%LOG_FILE%"
     echo   [OK] OpenClaw core: OK
@@ -131,7 +136,7 @@ set "OPENCLAW_CONFIG_PATH=%OPENCLAW_STATE_DIR%\openclaw.json"
 
 if exist "%NODE_BIN%" if exist "%OPENCLAW_MJS%" (
     cd /d "%CORE_DIR%"
-    for /f "tokens=*" %%v in ('"%NODE_BIN%" "%OPENCLAW_MJS%" --version 2^>^&1') do (
+    for /f "tokens=*" %%v in ('call "%NODE_BIN%" "%OPENCLAW_MJS%" --version 2^>^&1') do (
         echo   %%v >> "%LOG_FILE%"
         echo   [OK] OpenClaw startup test: passed (%%v^)
     )

@@ -82,11 +82,30 @@ function Get-ConfigPortFromRuntime {
     return $null
 }
 
+function Get-EngineNodeBin {
+    # v2.5 extracts the engine to %LOCALAPPDATA%\U-Claw\<slot>\engine\<version>
+    # and leaves no app/ tree on the stick. Ask the same resolver the launcher uses.
+    $legacy = Join-Path $UclawRoot 'app\runtime\node-win-x64\node.exe'
+    if (Test-Path -LiteralPath $legacy -PathType Leaf) { return $legacy }
+    $resolver = Join-Path $UclawRoot 'lib\engine-host.ps1'
+    if (-not (Test-Path -LiteralPath $resolver -PathType Leaf)) { return $null }
+    try {
+        foreach ($line in @(& $resolver $UclawRoot 2>$null)) {
+            if ([string]$line -match '^UCLAW_NODE_BIN=(.+)$') {
+                $candidate = $matches[1].Trim()
+                if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+            }
+        }
+    } catch { }
+    return $null
+}
+
 function Test-ModelConfigured {
     # Single source of truth: lib/check-model-configured.mjs - the same helper the
     # .bat era used to decide "first run". Runs on the bundled runtime only.
-    $NodeBin = Join-Path $UclawRoot 'app\runtime\node-win-x64\node.exe'
+    $NodeBin = Get-EngineNodeBin
     $Checker = Join-Path $UclawRoot 'lib\check-model-configured.mjs'
+    if (-not $NodeBin) { return $false }
     if (-not (Test-Path -LiteralPath $NodeBin -PathType Leaf)) { return $false }
     if (-not (Test-Path -LiteralPath $Checker -PathType Leaf)) { return $false }
     try {
@@ -277,7 +296,10 @@ if ($ConfigFirst) {
 }
 
 if ($Mode -eq 'webview') {
-    $ShellExe = Join-Path $UclawRoot 'app\shell\U-Claw-Shell.exe'
+    $ShellExe = Join-Path $UclawRoot 'U-Claw-Shell.exe'
+    if (-not (Test-Path -LiteralPath $ShellExe -PathType Leaf)) {
+        $ShellExe = Join-Path $UclawRoot 'app\shell\U-Claw-Shell.exe'
+    }
     if (Test-Path -LiteralPath $ShellExe -PathType Leaf) {
         # shell/main_windows.go takes two positional args: url then host cache dir.
         $shellArgs = (Quote-CliArg $Url) + ' ' + (Quote-CliArg $UserDataDir)

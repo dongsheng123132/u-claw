@@ -4,7 +4,8 @@ title U-Claw - Intranet Check
 setlocal
 
 set "UCLAW_DIR=%~dp0"
-set "NODE_BIN=%UCLAW_DIR%app\runtime\node-win-x64\node.exe"
+call "%UCLAW_DIR%lib\engine-env.bat"
+set "NODE_BIN=%UCLAW_NODE_BIN%"
 set "CONFIG_PATH=%UCLAW_DIR%data\.openclaw\openclaw.json"
 
 if not exist "%NODE_BIN%" (
