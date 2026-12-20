@@ -105,6 +105,18 @@ if (-not $srcRoot) {
     New-Item -ItemType Directory -Force -Path $extract | Out-Null
     & tar.exe -xf $zip -C $extract
     $srcRoot = (Get-ChildItem $extract -Directory | Select-Object -First 1).FullName
+    if (-not (Test-Path (Join-Path $srcRoot 'app\core\node_modules\openclaw\openclaw.mjs'))) {
+        $releaseEngine = Get-ChildItem -LiteralPath $srcRoot -Filter 'engine-*.tar.gz' -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($releaseEngine) {
+            Log ('extracting release engine ' + $releaseEngine.Name)
+            $engineRoot = Join-Path $Root 'src-engine'
+            if (Test-Path $engineRoot) { Remove-Item -Recurse -Force $engineRoot }
+            New-Item -ItemType Directory -Force -Path $engineRoot | Out-Null
+            & tar.exe -xzf $releaseEngine.FullName -C $engineRoot
+            Copy-Item (Join-Path $srcRoot 'OPENCLAW_VERSION') (Join-Path $engineRoot 'OPENCLAW_VERSION') -Force
+            $srcRoot = $engineRoot
+        }
+    }
 }
 $Version = (Get-Content (Join-Path $srcRoot 'OPENCLAW_VERSION') -Raw).Trim()
 Log ('source=' + $srcRoot + ' openclaw=' + $Version)
