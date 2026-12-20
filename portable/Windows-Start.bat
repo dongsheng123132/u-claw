@@ -171,6 +171,23 @@ for /f "usebackq tokens=1,* delims==" %%a in ("%TEMP%\uclaw-cache.env") do (
 del "%TEMP%\uclaw-cache.env" >nul 2>&1
 if defined NODE_COMPILE_CACHE echo   Cache on local disk: %UCLAW_CACHE_ROOT%
 
+REM FAT32/exFAT cannot host OpenClaw's SQLite private snapshots and cannot
+REM create the junction used by portable-cache.mjs. Keep the portable payload
+REM on the stick, but run the mutable .openclaw state from the host cache.
+REM This runs after portable-cache computes the per-stick cache root and before
+REM config-server/gateway startup.
+if "%UCLAW_FS_COMPAT%"=="1" if defined UCLAW_CACHE_ROOT (
+    set "UCLAW_HOST_STATE_DIR=%UCLAW_CACHE_ROOT%\state"
+    if not exist "%UCLAW_HOST_STATE_DIR%" mkdir "%UCLAW_HOST_STATE_DIR%" >nul 2>&1
+    if not exist "%UCLAW_HOST_STATE_DIR%\openclaw.json" if exist "%STATE_DIR%\openclaw.json" copy /Y "%STATE_DIR%\openclaw.json" "%UCLAW_HOST_STATE_DIR%\openclaw.json" >nul
+    if not exist "%UCLAW_HOST_STATE_DIR%\gateway-token" if exist "%STATE_DIR%\gateway-token" copy /Y "%STATE_DIR%\gateway-token" "%UCLAW_HOST_STATE_DIR%\gateway-token" >nul
+    set "STATE_DIR=%UCLAW_HOST_STATE_DIR%"
+    set "OPENCLAW_HOME=%STATE_DIR%"
+    set "OPENCLAW_STATE_DIR=%STATE_DIR%"
+    set "OPENCLAW_CONFIG_PATH=%STATE_DIR%\openclaw.json"
+    echo   Mutable state on local disk: %STATE_DIR%
+)
+
 REM Launcher-level single-instance guard. OpenClaw's own lock is created too late:
 REM a second double-click otherwise picks another port and writes the same USB state.
 REM PowerShell's parent is FOR /F's temporary cmd.exe; its grandparent is the cmd.exe
