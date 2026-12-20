@@ -16,14 +16,13 @@ name: Track OpenClaw upstream
 #   - 单一可信源：OPENCLAW_VERSION 是上游 pin，u-claw-app/package.json 是壳版本
 
 on:
-  # PAUSED 2026-11-09: OpenClaw 2026.11.2 renamed every dist bundle
-  # (chrome-IDR7c0-o.mjs -> chrome-Ck9VaITC.mjs, cli-shim-* , fs-safe now bundled),
-  # so the three vendor patches fail closed and this job would red-light daily.
-  # Re-enable the cron once portable/lib/patch-*.mjs anchors are re-reviewed
-  # for 2026.11.2. Manual runs still work: Actions -> Track OpenClaw upstream -> Run.
-  # schedule:
-  #   # 每天 UTC 01:00（北京时间 09:00）检查一次
-  #   - cron: '0 1 * * *'
+  # Re-enabled 2026-12-20 after the three vendor patches were re-anchored for
+  # OpenClaw 2026.12.16. Future upstream bumps still hit the fail-closed guard in
+  # "Guard vendor patches are reviewed for the target runtime" and stop before
+  # changing the pin; review the anchors manually, then push a new tag.
+  schedule:
+    # 每天 UTC 01:00（北京时间 09:00）检查一次
+    - cron: '0 1 * * *'
   workflow_dispatch:
     inputs:
       force_version:
@@ -55,7 +54,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '24.22.1'
+          node-version: '24.24.0'
 
       - name: Resolve upstream OpenClaw version
         id: upstream

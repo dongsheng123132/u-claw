@@ -62,7 +62,7 @@ jobs:
           # Absolute paths so `cd "$core_dir"` later doesn't break `du`/`find`
           stage_dir="$(pwd)/dist/u-claw-portable-windows-${tag_name}"
           openclaw_version=$(tr -d '[:space:]' < OPENCLAW_VERSION)
-          node_version="v24.22.1"
+          node_version="v24.24.0"
           mirror_node="https://npmmirror.com/mirrors/node"
           mirror_npm="https://registry.npmmirror.com"
 
@@ -120,10 +120,10 @@ jobs:
           node "$GITHUB_WORKSPACE/portable/lib/patch-managed-browser-root.mjs" "$core_dir"
           node "$GITHUB_WORKSPACE/portable/lib/patch-device-pairing-retry.mjs" "$core_dir"
           node "$GITHUB_WORKSPACE/portable/lib/patch-portable-filesystem.mjs" "$core_dir"
-          node --check "$core_dir/node_modules/openclaw/dist/chrome-IDR7c0-o.mjs"
+          node --check "$core_dir/node_modules/openclaw/dist/chrome-CF-2DZOZ.mjs"
           node --check "$core_dir/node_modules/@openclaw/fs-safe/dist/replace-file.js"
-          node --check "$core_dir/node_modules/openclaw/dist/openclaw-cli-shim-LRKaYTVB.mjs"
-          node --check "$core_dir/node_modules/openclaw/dist/diagnostic-stability-bundle-DcoVIIR7.mjs"
+          node --check "$core_dir/node_modules/openclaw/dist/openclaw-cli-shim-D2nUr-TU.mjs"
+          node --check "$core_dir/node_modules/openclaw/dist/diagnostic-stability-bundle-C8eKcPpw.mjs"
           # Remove Linux-built .bin shims/symlinks: exFAT cannot create symlinks,
           # and the portable launchers call `node openclaw.mjs` directly.
           find "$core_dir/node_modules" -type d -name .bin -prune -exec rm -rf {} +
@@ -188,7 +188,7 @@ jobs:
             echo "::error::产物里找不到内置 Node：$bundled_node"
             exit 1
           fi
-          node_version="v24.22.1"   # 与 Pre-install 步骤保持一致
+          node_version="v24.24.0"   # 与 Pre-install 步骤保持一致
 
           engines=$(node -p "JSON.parse(require('fs').readFileSync('$pkg','utf8')).engines.node")
           openclaw_version=$(node -p "JSON.parse(require('fs').readFileSync('$pkg','utf8')).version")
@@ -321,7 +321,7 @@ jobs:
           # Absolute paths so `cd "$core_dir"` later doesn't break `du`/`find`
           stage_dir="$(pwd)/dist/u-claw-portable-mac-arm64-${tag_name}"
           openclaw_version=$(tr -d '[:space:]' < OPENCLAW_VERSION)
-          node_version="v24.22.1"
+          node_version="v24.24.0"
           mirror_node="https://npmmirror.com/mirrors/node"
           mirror_npm="https://registry.npmmirror.com"
 
@@ -420,10 +420,10 @@ jobs:
           node "$GITHUB_WORKSPACE/portable/lib/patch-managed-browser-root.mjs" "$core_dir"
           node "$GITHUB_WORKSPACE/portable/lib/patch-device-pairing-retry.mjs" "$core_dir"
           node "$GITHUB_WORKSPACE/portable/lib/patch-portable-filesystem.mjs" "$core_dir"
-          node --check "$core_dir/node_modules/openclaw/dist/chrome-IDR7c0-o.mjs"
+          node --check "$core_dir/node_modules/openclaw/dist/chrome-CF-2DZOZ.mjs"
           node --check "$core_dir/node_modules/@openclaw/fs-safe/dist/replace-file.js"
-          node --check "$core_dir/node_modules/openclaw/dist/openclaw-cli-shim-LRKaYTVB.mjs"
-          node --check "$core_dir/node_modules/openclaw/dist/diagnostic-stability-bundle-DcoVIIR7.mjs"
+          node --check "$core_dir/node_modules/openclaw/dist/openclaw-cli-shim-D2nUr-TU.mjs"
+          node --check "$core_dir/node_modules/openclaw/dist/diagnostic-stability-bundle-C8eKcPpw.mjs"
           # Remove .bin shims/symlinks: exFAT USB drives cannot store symlinks,
           # and the launchers call `node openclaw.mjs` directly.
           find "$core_dir/node_modules" -type d -name .bin -prune -exec rm -rf {} +
@@ -486,7 +486,7 @@ jobs:
             exit 1
           }
 
-          node_version="v24.22.1"   # 与 Pre-install 步骤保持一致
+          node_version="v24.24.0"   # 与 Pre-install 步骤保持一致
           engines=$(node -p "JSON.parse(require('fs').readFileSync('$pkg','utf8')).engines.node")
           echo "产物内 openclaw: $bundled_openclaw"
           echo "它要求 Node:     $engines"

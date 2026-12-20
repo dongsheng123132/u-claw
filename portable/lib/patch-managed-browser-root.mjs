@@ -1,4 +1,4 @@
-// Applies the narrowly-scoped U-Claw vendor patch for OpenClaw 2026.10.9.
+// Applies the narrowly-scoped U-Claw vendor patch for OpenClaw 2026.12.16.
 // This must fail closed: an upstream bundle change is never silently patched.
 //
 // The sha256/version constants below are the reviewed anchors. When upstream
@@ -11,11 +11,11 @@ import { fileURLToPath } from 'node:url';
 
 import { isCliEntry } from './patch-anchors.mjs';
 
-const EXPECTED_VERSION = '2026.10.9';
-const EXPECTED_SHA256 = '734c028a328f170df098e3d9b22f566fc6a13ec8bc59eacec56db6af5ec47a7e';
-const OLD = 'return path.join(CONFIG_DIR, "browser", profileName, "user-data");';
-const NEXT = 'return path.join(process.env.OPENCLAW_MANAGED_BROWSER_DIR?.trim() || path.join(CONFIG_DIR, "browser"), profileName, "user-data");';
-const BUNDLE = 'node_modules/openclaw/dist/chrome-IDR7c0-o.mjs';
+const EXPECTED_VERSION = '2026.12.16';
+const EXPECTED_SHA256 = 'f39b861b407fdd6f3a307b6df635ff1b7eefe54bb7af6c7fb1030699c98aa38e';
+const OLD = 'return path.join(CONFIG_DIR,`browser`,e,`user-data`)';
+const NEXT = 'return path.join(process.env.OPENCLAW_MANAGED_BROWSER_DIR?.trim() || path.join(CONFIG_DIR,`browser`),e,`user-data`)';
+const BUNDLE = 'node_modules/openclaw/dist/chrome-CF-2DZOZ.mjs';
 
 // Machine-readable anchors for `node tools/patch-baseline.mjs --print`.
 // `--accept` may rewrite only `EXPECTED_VERSION` / `EXPECTED_SHA256`.

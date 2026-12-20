@@ -6,7 +6,7 @@ $coreDir = Join-Path $appDir "core"
 $runtimeDir = Join-Path $appDir "runtime"
 $mirror = "https://registry.npmmirror.com"
 $nodeMirror = "https://npmmirror.com/mirrors/node"
-$nodeVersion = "v24.22.1"
+$nodeVersion = "v24.24.0"
 
 function Ensure-Directory([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
@@ -128,13 +128,13 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Pairing retry vendor patch failed." }
     & $nodeExe (Join-Path $scriptDir "lib/patch-portable-filesystem.mjs") $coreDir
     if ($LASTEXITCODE -ne 0) { throw "Portable filesystem vendor patch failed." }
-    & $nodeExe --check (Join-Path $coreDir "node_modules/openclaw/dist/chrome-IDR7c0-o.mjs")
+    & $nodeExe --check (Join-Path $coreDir "node_modules/openclaw/dist/chrome-CF-2DZOZ.mjs")
     if ($LASTEXITCODE -ne 0) { throw "Managed browser syntax verification failed." }
     & $nodeExe --check (Join-Path $coreDir "node_modules/@openclaw/fs-safe/dist/replace-file.js")
     if ($LASTEXITCODE -ne 0) { throw "Pairing retry syntax verification failed." }
-    & $nodeExe --check (Join-Path $coreDir "node_modules/openclaw/dist/openclaw-cli-shim-LRKaYTVB.mjs")
+    & $nodeExe --check (Join-Path $coreDir "node_modules/openclaw/dist/openclaw-cli-shim-D2nUr-TU.mjs")
     if ($LASTEXITCODE -ne 0) { throw "Agent CLI shim syntax verification failed." }
-    & $nodeExe --check (Join-Path $coreDir "node_modules/openclaw/dist/diagnostic-stability-bundle-DcoVIIR7.mjs")
+    & $nodeExe --check (Join-Path $coreDir "node_modules/openclaw/dist/diagnostic-stability-bundle-C8eKcPpw.mjs")
     if ($LASTEXITCODE -ne 0) { throw "Stability bundle syntax verification failed." }
     $runtimePlatform = & $nodeExe -p '[process.platform,process.arch].join(String.fromCharCode(45))'
     if ($LASTEXITCODE -ne 0 -or "$runtimePlatform".Trim() -ne "win32-x64") { throw "Runtime platform detection failed: $runtimePlatform" }

@@ -106,7 +106,7 @@ jobs:
           "---- stick layout ----"
           Get-ChildItem $stick | Select-Object Name, Length | Format-Table -AutoSize | Out-String
           "---- runtime-requirements against the installed engine ----"
-          $engine = Get-ChildItem "$env:LOCALAPPDATA\U-Claw\*\engine\2026.10.9" -Directory -ErrorAction SilentlyContinue |
+          $engine = Get-ChildItem "$env:LOCALAPPDATA\U-Claw\*\engine\2026.12.16" -Directory -ErrorAction SilentlyContinue |
             Select-Object -First 1
           if ($engine) {
             "engine=$($engine.FullName)"

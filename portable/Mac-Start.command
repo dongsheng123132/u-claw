@@ -384,7 +384,7 @@ echo ""
 
 # 升级老盘时，先让 OpenClaw 官方 doctor 把 agent 数据库迁到当前 schema；
 # 迁不动就停在启动前并保留备份，绝不带着旧库进 Gateway。
-"$NODE_BIN" "$UCLAW_DIR/lib/upgrade-session-schema.mjs" "$UCLAW_ENGINE_ROOT"
+"$NODE_BIN" "$UCLAW_DIR/lib/upgrade-session-schema.mjs" "$UCLAW_ENGINE_ROOT" "$STATE_DIR"
 if [ $? -ne 0 ]; then
   echo -e "  ${RED}旧会话数据库升级失败，已保留备份。请查看 data/logs/session-upgrade.log。${NC}"
   exit 1

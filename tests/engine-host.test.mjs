@@ -111,6 +111,9 @@ test('Windows launcher points app-dependent helpers at the resolved engine root'
   }
   const tokenLine = bat.split('\n').find((l) => l.includes('NODE_BIN') && l.includes('lib\\gateway-token.mjs'));
   assert.ok(tokenLine && tokenLine.includes('%UCLAW_DIR%lib\\'), 'stick-local helpers stay on the stick');
+  const schemaLine = bat.split('\n').find((l) => l.includes('upgrade-session-schema.mjs'));
+  assert.ok(schemaLine && schemaLine.includes('%UCLAW_ENGINE_ROOT%') && schemaLine.includes('%STATE_DIR%'),
+    'schema upgrade needs the engine root and the portable state dir as separate arguments');
 });
 
 test('macOS launcher resolves the engine and uses it for app-dependent helpers', () => {
@@ -122,6 +125,9 @@ test('macOS launcher resolves the engine and uses it for app-dependent helpers',
     assert.ok(line, `${helper} call must exist`);
     assert.ok(line.includes('$UCLAW_ENGINE_ROOT'), `${helper} must use the engine root`);
   }
+  const schemaLine = sh.split('\n').find((l) => l.includes('upgrade-session-schema.mjs'));
+  assert.ok(schemaLine && schemaLine.includes('$UCLAW_ENGINE_ROOT') && schemaLine.includes('$STATE_DIR'),
+    'schema upgrade needs the engine root and the portable state dir');
   // Process substitution needs /dev/fd, which sandboxes deny; read a temp file instead.
   assert.match(sh, /bash "\$UCLAW_DIR\/lib\/engine-host\.sh" "\$UCLAW_DIR" > "\$_engine_env"/);
 });

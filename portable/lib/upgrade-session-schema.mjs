@@ -1,14 +1,14 @@
-// OpenClaw 2026.10.9 refuses legacy agent schemas until its official doctor runs.
+// OpenClaw 2026.12.16 refuses legacy agent schemas until its official doctor runs.
 // Run after the launcher instance lock, before Config Center or Gateway can write.
 import { DatabaseSync, backup } from 'node:sqlite';
 import { readdir, mkdir, copyFile, rename, open, writeFile } from 'node:fs/promises';
 import { existsSync, realpathSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 
-const SCHEMA_VERSION = 25; // Contract of the pinned OpenClaw 2026.10.9 runtime.
+const SCHEMA_VERSION = 48; // Contract of the pinned OpenClaw 2026.12.16 runtime (agent schema).
 const COMPLETE_MARKER = `.uclaw-schema-v${SCHEMA_VERSION}`;
 
 async function hasLegacySessions(state) {
@@ -43,13 +43,14 @@ export async function inspectAgentSchemas(state) {
   return schemas;
 }
 
-async function runDoctor(root, logFile) {
+async function runDoctor(engineRoot, logFile, stateDir) {
+  const dataDir = dirname(stateDir);
   const output = await open(logFile, 'a');
   try {
     await new Promise((ok, fail) => {
-      const child = spawn(process.execPath, [join(root, 'app/core/node_modules/openclaw/openclaw.mjs'), 'doctor', '--fix', '--non-interactive'], {
-        cwd: root, windowsHide: true, stdio: ['ignore', output.fd, output.fd],
-        env: { ...process.env, OPENCLAW_HOME: join(root, 'data'), OPENCLAW_STATE_DIR: join(root, 'data/.openclaw'), OPENCLAW_CONFIG_PATH: join(root, 'data/.openclaw/openclaw.json') },
+      const child = spawn(process.execPath, [join(engineRoot, 'app/core/node_modules/openclaw/openclaw.mjs'), 'doctor', '--fix', '--non-interactive'], {
+        cwd: engineRoot, windowsHide: true, stdio: ['ignore', output.fd, output.fd],
+        env: { ...process.env, OPENCLAW_HOME: dataDir, OPENCLAW_STATE_DIR: stateDir, OPENCLAW_CONFIG_PATH: join(stateDir, 'openclaw.json') },
       });
       const timer = setTimeout(() => { child.kill(); }, 10 * 60 * 1000);
       child.once('error', error => { clearTimeout(timer); fail(error); });
@@ -61,14 +62,19 @@ async function runDoctor(root, logFile) {
   } finally { await output.close(); }
 }
 
-export async function upgradeSessionSchema(root, doctor = runDoctor) {
-  const state = join(root, 'data/.openclaw');
+export async function upgradeSessionSchema(engineRoot, stateDirOrDoctor = join(engineRoot, 'data/.openclaw'), doctor = runDoctor) {
+  // Two roots are required in v2.5: the engine lives in the host cache, while the
+  // portable state still lives on the stick. Older callers passed only the root
+  // that contained both, so keep that signature working for tests/legacy callers.
+  const doctorImpl = typeof stateDirOrDoctor === 'function' ? stateDirOrDoctor : doctor;
+  const state = typeof stateDirOrDoctor === 'function' ? join(engineRoot, 'data/.openclaw') : stateDirOrDoctor;
+  const dataDir = dirname(state);
   const marker = join(state, COMPLETE_MARKER);
   const legacy = await hasLegacySessions(state);
   const schemas = await inspectAgentSchemas(state);
   if (existsSync(marker) && !legacy && !schemas.some(item => item.version < SCHEMA_VERSION)) return { upgraded: false };
   if (!legacy && !schemas.some(item => item.version < SCHEMA_VERSION)) return { upgraded: false };
-  const backupDir = join(root, 'data/backups', 'before-core-2026.10.9-' + randomUUID());
+  const backupDir = join(dataDir, 'backups', 'before-core-2026.12.16-' + randomUUID());
   await mkdir(backupDir, { recursive: true });
   await copyFile(join(state, 'openclaw.json'), join(backupDir, 'openclaw.json'));
   // SQLite backup includes committed WAL pages; a plain file copy would not.
@@ -81,10 +87,10 @@ export async function upgradeSessionSchema(root, doctor = runDoctor) {
     finally { db.close(); }
   }
   await writeFile(join(backupDir, 'manifest.json'), JSON.stringify({config:'openclaw.json',databases:files.map((file,index)=>({original:file,backup:`database-${index}.sqlite`}))}, null, 2));
-  const logs = join(root, 'data/logs');
+  const logs = join(dataDir, 'logs');
   await mkdir(logs, { recursive: true });
-  console.log(`Upgrading saved sessions for OpenClaw 2026.10.9. This can take several minutes. Backup: ${backupDir}`);
-  await doctor(root, join(logs, 'session-upgrade.log'));
+  console.log(`Upgrading saved sessions for OpenClaw 2026.12.16. This can take several minutes. Backup: ${backupDir}`);
+  await doctorImpl(engineRoot, join(logs, 'session-upgrade.log'), state);
   const remaining = (await inspectAgentSchemas(state)).some(item => item.version < SCHEMA_VERSION);
   if (remaining || await hasLegacySessions(state)) throw new Error('Session upgrade incomplete. See data/logs/session-upgrade.log; your pre-upgrade backup has been retained.');
   await writeFile(marker, new Date().toISOString() + '\n', 'utf8');
@@ -104,6 +110,6 @@ function isEntryPoint() {
 }
 
 if (isEntryPoint()) {
-  try { await upgradeSessionSchema(resolve(process.argv[2])); }
+  try { await upgradeSessionSchema(resolve(process.argv[2]), process.argv[3] ? resolve(process.argv[3]) : undefined); }
   catch (error) { console.error('[ERROR] ' + error.message); process.exitCode = 1; }
 }

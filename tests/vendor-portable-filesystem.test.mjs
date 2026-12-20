@@ -9,8 +9,8 @@ import { patchPortableFilesystem } from '../portable/lib/patch-portable-filesyst
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const core = process.env.UCLAW_TEST_CORE_DIR || path.join(repo, '.download-cache/smoke-windows/app/core');
 const available = fs.existsSync(path.join(core, 'node_modules/openclaw/package.json'));
-const shimName = 'openclaw-cli-shim-LRKaYTVB.mjs';
-const stabilityName = 'diagnostic-stability-bundle-DcoVIIR7.mjs';
+const shimName = 'openclaw-cli-shim-D2nUr-TU.mjs';
+const stabilityName = 'diagnostic-stability-bundle-C8eKcPpw.mjs';
 const dist = path.join(core, 'node_modules/openclaw/dist');
 const guards = ['strict-file-identity.js', 'root-file-final-admission.js'];
 const dataModule = source => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
@@ -37,21 +37,24 @@ function fixture(t) {
   return { scratch, target, modulePath: name => path.join(target, 'node_modules/openclaw/dist', name) };
 }
 
-function importVendorModule(source, { platform, flag, calls }) {
+function importVendorModule(source, { platform, flag, calls, stateDir }) {
   const hook = `__uclawFilesystemCalls${Math.random().toString(36).slice(2)}`;
   globalThis[hook] = calls;
   const syncApi = dataModule(`export function replaceFileAtomicSync(options) { globalThis[${JSON.stringify(hook)}].push({api:'sync',options}); }`);
   const asyncApi = dataModule(`export async function m(filePath,content,options) { globalThis[${JSON.stringify(hook)}].push({api:'async',filePath,content,options}); }`);
-  const mockProcess = dataModule(`export default new Proxy(globalThis.process,{get(target,key){if(key==='platform')return ${JSON.stringify(platform)};if(key==='env')return {...target.env,OPENCLAW_PORTABLE_RENAME_IDENTITY:${JSON.stringify(flag)}};return Reflect.get(target,key);}});`);
-  source = source.replace(/(from\s+|import\s+)("\.\/[^"\n]+")/g, (_whole, lead, quoted) => {
+  const mockProcess = dataModule(`export default new Proxy(globalThis.process,{get(target,key){if(key==='platform')return ${JSON.stringify(platform)};if(key==='env')return {...target.env,OPENCLAW_PORTABLE_RENAME_IDENTITY:${JSON.stringify(flag)},OPENCLAW_STATE_DIR:${JSON.stringify(stateDir)},OPENCLAW_CONFIG_PATH:${JSON.stringify(stateDir + '/openclaw.json')}};return Reflect.get(target,key);}});`);
+  source = source.replace(/(from\s*|import\s*)("\.\/[^"\n]+")/g, (_whole, lead, quoted) => {
     const relative = JSON.parse(quoted);
     return `${lead}${JSON.stringify(pathToFileURL(path.join(dist, relative)).href)}`;
   });
-  source = source.replace(/from "@openclaw\/fs-safe\/atomic"/g, () => `from ${JSON.stringify(syncApi)}`);
-  source = source.replace(/from "[^"\n]*json-files-C5mNTScg\.mjs"/, () => `from ${JSON.stringify(asyncApi)}`);
-  if (source.includes('import process from "node:process";')) {
-    source = source.replace('import process from "node:process";', () => `import process from ${JSON.stringify(mockProcess)};`);
-  } else {
+  source = source.replace(/from\s*"@openclaw\/fs-safe\/atomic"/g, () => `from ${JSON.stringify(syncApi)}`);
+  source = source.replace(/from\s*"[^"\n]*json-files-8V6jn4X0\.mjs"/, () => `from ${JSON.stringify(asyncApi)}`);
+  let replacedProcess = false;
+  source = source.replace(/import process from\s*"node:process";/g, () => {
+    replacedProcess = true;
+    return `import process from ${JSON.stringify(mockProcess)};`;
+  });
+  if (!replacedProcess) {
     source = `import process from ${JSON.stringify(mockProcess)};\n${source}`;
   }
   return { module: import(dataModule(source)), cleanup: () => delete globalThis[hook] };
@@ -82,7 +85,7 @@ test('portable filesystem patch accepts only reviewed versions and exact complet
     const f = fixture(t);
     patchPortableFilesystem(f.target);
     const full = fs.readFileSync(f.modulePath(shimName), 'utf8');
-    for (const edited of [full.replace('import { replaceFileAtomicSync } from "@openclaw/fs-safe/atomic";\n', ''), full + '\n// altered output\n']) {
+    for (const edited of [full.replace(/import\{replaceFileAtomicSync\}from"@openclaw\/fs-safe\/atomic";\n?/, ''), full + '\n// altered output\n']) {
       fs.writeFileSync(f.modulePath(shimName), edited);
       assert.throws(() => patchPortableFilesystem(f.target), /unexpected input SHA-256/);
       assert.equal(fs.readFileSync(f.modulePath(shimName), 'utf8'), edited);
@@ -109,14 +112,14 @@ test('reviewed shim and stability modules opt in only on Windows with exact veri
   for (const [platform, flag, expected] of [['win32', 'verify-content-with-lock', 'sync'], ['win32', undefined, 'async'], ['win32', 'true', 'async'], ['darwin', 'verify-content-with-lock', 'async']]) {
     await t.test(`shim ${platform}/${flag ?? 'unset'} selects ${expected}`, async () => {
       const calls = [];
-      const loaded = importVendorModule(shim, { platform, flag, calls });
+      const stateDir = path.join(f.scratch, `${platform}-${expected}-${flag ?? 'unset'}`);
+      const loaded = importVendorModule(shim, { platform, flag, calls, stateDir });
       try {
         const api = await loaded.module;
-        await api.i({ stateDir: path.join(f.scratch, `${platform}-${expected}-${flag ?? 'unset'}`), env: {}, platform: 'win32', invocation: { command: 'fixture-node', args: ['fixture-openclaw.mjs'] } });
-        assert.equal(calls.length, 1);
-        assert.equal(calls[0].api, expected);
-        const call = calls[0];
-        assert.match(call.options.tempPrefix, /^openclaw-agent-cli$/);
+        await api.s();
+        const call = calls.find(item => item.options.tempPrefix === 'openclaw-agent-cli');
+        assert.ok(call, 'prepareGatewayAgentCliShim must write the CLI shim');
+        assert.equal(call.api, expected);
         assert.equal(call.options.mode, 448);
         assert.equal(call.options.dirMode, 448);
         if (expected === 'sync') {
@@ -125,7 +128,7 @@ test('reviewed shim and stability modules opt in only on Windows with exact veri
           assert.equal(call.options.syncTempFile, false);
           assert.equal(call.options.syncParentDir, false);
           assert.match(call.options.filePath, /openclaw\.cmd$/);
-          assert.match(call.options.content, /fixture-openclaw\.mjs/);
+          assert.match(call.options.content, /openclaw\.mjs/);
         } else {
           assert.deepEqual(call.options, { mode: 448, dirMode: 448, durable: false, tempPrefix: 'openclaw-agent-cli' });
         }
@@ -135,10 +138,10 @@ test('reviewed shim and stability modules opt in only on Windows with exact veri
   for (const [platform, flag, expected] of [['win32', 'verify-content-with-lock', 'verify-content-with-lock'], ['win32', undefined, 'strict'], ['darwin', 'verify-content-with-lock', 'strict']]) {
     await t.test(`stability ${platform}/${flag ?? 'unset'} selects ${expected}`, async () => {
       const calls = [];
-      const loaded = importVendorModule(stability, { platform, flag, calls });
+      const loaded = importVendorModule(stability, { platform, flag, calls, stateDir: f.scratch });
       try {
         const api = await loaded.module;
-        const result = api.s('fixture.failure', new Error('fixture error'), { stateDir: f.scratch, includeEmpty: true, now: new Date('2026-10-13T00:00:00Z') });
+        const result = api.o('fixture.failure', new Error('fixture error'), { stateDir: f.scratch, includeEmpty: true, now: new Date('2026-10-13T00:00:00Z') });
         assert.equal(result.status, 'written', String(result.error));
         assert.equal(calls.length, 1);
         assert.equal(calls[0].options.renameIdentity, expected);

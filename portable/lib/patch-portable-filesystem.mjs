@@ -12,28 +12,30 @@ import { fileURLToPath } from 'node:url';
 
 import { isCliEntry } from './patch-anchors.mjs';
 
-const EXPECTED_VERSION = '2026.10.9';
-const EXPECTED_FS_SAFE_VERSION = '0.26.0';
-const SHIM_SHA256 = '179ff9c3cbf15177bbd436846d991ef356824cf5773e1ace51fa6601d44672e8';
-const STABILITY_SHA256 = '6aad9944caca8a64569d52ee835a1a21b85dd8caf99067ddb384183783a7ff4a';
-const SHIM_ORIGINAL = '\tawait writeTextAtomic(executablePath, content, {\n\t\tmode: 448,\n\t\tdirMode: 448,\n\t\tdurable: false,\n\t\ttempPrefix: "openclaw-agent-cli"\n\t});';
-const SHIM_COMPATIBLE = '\tif (process.platform === "win32" && process.env.OPENCLAW_PORTABLE_RENAME_IDENTITY === "verify-content-with-lock") {\n\t\treplaceFileAtomicSync({\n\t\t\tfilePath: executablePath,\n\t\t\tcontent,\n\t\t\tmode: 448,\n\t\t\tdirMode: 448,\n\t\t\tcopyFallbackOnPermissionError: true,\n\t\t\tsyncTempFile: false,\n\t\t\tsyncParentDir: false,\n\t\t\ttempPrefix: "openclaw-agent-cli",\n\t\t\trenameIdentity: "verify-content-with-lock"\n\t\t});\n\t} else {\n\t\tawait writeTextAtomic(executablePath, content, {\n\t\t\tmode: 448,\n\t\t\tdirMode: 448,\n\t\t\tdurable: false,\n\t\t\ttempPrefix: "openclaw-agent-cli"\n\t\t});\n\t}';
+const EXPECTED_VERSION = '2026.12.16';
+const EXPECTED_FS_SAFE_VERSION = '0.28.2';
+const SHIM_SHA256 = 'edcf6fc976867249eb5e108c4c1270ba682d0bab9c182dc86f33bc66f384667f';
+const STABILITY_SHA256 = 'c0a1867360d3773942c7ae6228a8928bfd0fcc2a4509a973281b47cf2385e156';
+const SHIM_IMPORT = 'import fs from"node:fs/promises";';
+const SHIM_IMPORT_COMPATIBLE = 'import fs from"node:fs/promises";\nimport{replaceFileAtomicSync}from"@openclaw/fs-safe/atomic";';
+const SHIM_ORIGINAL = 'await writeTextAtomic(o,f,{mode:448,dirMode:448,durable:false,tempPrefix:`openclaw-agent-cli`});';
+const SHIM_COMPATIBLE = 'process.platform==="win32"&&process.env.OPENCLAW_PORTABLE_RENAME_IDENTITY==="verify-content-with-lock"?replaceFileAtomicSync({filePath:o,content:f,mode:448,dirMode:448,copyFallbackOnPermissionError:true,syncTempFile:false,syncParentDir:false,tempPrefix:`openclaw-agent-cli`,renameIdentity:"verify-content-with-lock"}):await writeTextAtomic(o,f,{mode:448,dirMode:448,durable:false,tempPrefix:`openclaw-agent-cli`});';
 const TARGETS = [
   {
-    bundle: 'node_modules/openclaw/dist/openclaw-cli-shim-LRKaYTVB.mjs',
+    bundle: 'node_modules/openclaw/dist/openclaw-cli-shim-D2nUr-TU.mjs',
     sha256: SHIM_SHA256,
     shaConstant: 'SHIM_SHA256',
     replacements: [
-      ['import fs from "node:fs/promises";', 'import fs from "node:fs/promises";\nimport { replaceFileAtomicSync } from "@openclaw/fs-safe/atomic";'],
+      [SHIM_IMPORT, SHIM_IMPORT_COMPATIBLE],
       [SHIM_ORIGINAL, SHIM_COMPATIBLE],
     ],
   },
   {
-    bundle: 'node_modules/openclaw/dist/diagnostic-stability-bundle-DcoVIIR7.mjs',
+    bundle: 'node_modules/openclaw/dist/diagnostic-stability-bundle-C8eKcPpw.mjs',
     sha256: STABILITY_SHA256,
     shaConstant: 'STABILITY_SHA256',
     replacements: [
-      ['\t\t\ttempPrefix: ".openclaw-stability"', '\t\t\ttempPrefix: ".openclaw-stability",\n\t\t\trenameIdentity: process.platform === "win32" && process.env.OPENCLAW_PORTABLE_RENAME_IDENTITY === "verify-content-with-lock" ? "verify-content-with-lock" : "strict"'],
+      ['tempPrefix:`.openclaw-stability`});', 'tempPrefix:`.openclaw-stability`,renameIdentity:process.platform==="win32"&&process.env.OPENCLAW_PORTABLE_RENAME_IDENTITY==="verify-content-with-lock"?"verify-content-with-lock":"strict"});'],
     ],
   },
 ];

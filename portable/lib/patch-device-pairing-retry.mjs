@@ -1,5 +1,5 @@
 // Adds a narrowly-scoped retry for Windows device-pairing state publication.
-// OpenClaw 2026.10.9 uses fs-safe 0.26.0's shared async/sync rename generator.
+// OpenClaw 2026.12.16 uses fs-safe 0.28.2's shared async/sync rename generator.
 // Reviewed input and reviewed output are the only accepted files.
 //
 // The sha256/version constants below are the reviewed anchors. When upstream
@@ -12,9 +12,9 @@ import { fileURLToPath } from 'node:url';
 
 import { isCliEntry } from './patch-anchors.mjs';
 
-const EXPECTED_VERSION = '2026.10.9';
-const EXPECTED_FS_SAFE_VERSION = '0.26.0';
-const EXPECTED_SHA256 = 'b02256c407103a8f91c99ea01140f05f5b810c747eddfbec6622522f6ac86d7c';
+const EXPECTED_VERSION = '2026.12.16';
+const EXPECTED_FS_SAFE_VERSION = '0.28.2';
+const EXPECTED_SHA256 = 'bec1195d73ae7f878ca9b41df43b38b803db803d90f75151180b214e10ef2ecb';
 const BUNDLE = 'node_modules/@openclaw/fs-safe/dist/replace-file.js';
 const REPLACEMENTS = [
   [

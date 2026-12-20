@@ -407,7 +407,7 @@ REM owning process is gone (or corrupt) are removed; a live instance is left alo
 
 REM Upgrade copied legacy agent databases with the official doctor before the
 REM Gateway opens them. A failed migration keeps the backup and stops startup.
-"%NODE_BIN%" "%UCLAW_DIR%lib\upgrade-session-schema.mjs" "%UCLAW_ENGINE_ROOT%"
+"%NODE_BIN%" "%UCLAW_DIR%lib\upgrade-session-schema.mjs" "%UCLAW_ENGINE_ROOT%" "%STATE_DIR%"
 if errorlevel 1 (
     echo   Legacy session database upgrade failed. Backup retained under data\backups.
     pause

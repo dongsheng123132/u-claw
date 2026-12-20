@@ -25,11 +25,11 @@ test('fresh state needs no doctor or migration writes',async t=>{
   assert.deepEqual(await readdir(root),[]);
 });
 test('current schema skips doctor',async t=>{
-  const {root}=await fixture(t,25);
+  const {root}=await fixture(t,48);
   assert.deepEqual(await upgradeSessionSchema(root,()=>assert.fail('doctor called')), {upgraded:false});
 });
 test('newer saved state rejects downgrade',async t=>{
-  const {root}=await fixture(t,26);
+  const {root}=await fixture(t,49);
   await assert.rejects(upgradeSessionSchema(root,()=>assert.fail('doctor called')),/newer OpenClaw/);
 });
 test('migration backs up committed SQLite and config before doctor, then checks result',async t=>{
@@ -41,10 +41,10 @@ test('migration backs up committed SQLite and config before doctor, then checks 
     const snapshot=new DatabaseSync(join(saved,'database-0.sqlite'),{readOnly:true});
     assert.equal(snapshot.prepare('PRAGMA user_version').get().user_version,19);
     assert.equal(snapshot.prepare('SELECT value FROM preserved').get().value,'keep this session');snapshot.close();
-    const db=new DatabaseSync(file);db.exec('PRAGMA user_version=25');db.close();
+    const db=new DatabaseSync(file);db.exec('PRAGMA user_version=48');db.close();
   });
   assert.equal(result.upgraded,true);
-  assert.equal((await inspectAgentSchemas(state))[0].version,25);
+  assert.equal((await inspectAgentSchemas(state))[0].version,48);
 });
 test('legacy JSONL sessions trigger doctor and write a completion marker',async t=>{
   const root=await mkdtemp(join(tmpdir(),'uclaw-legacy-'));
@@ -59,12 +59,12 @@ test('legacy JSONL sessions trigger doctor and write a completion marker',async 
     const agent=join(state,'agents/main/agent');
     await mkdir(agent,{recursive:true});
     const db=new DatabaseSync(join(agent,'openclaw-agent.sqlite'));
-    db.exec('PRAGMA user_version=25;');db.close();
+    db.exec('PRAGMA user_version=48;');db.close();
     await rm(sessions,{recursive:true,force:true});
   });
   assert.equal(calls,1);
   assert.equal(result.upgraded,true);
-  assert.equal(existsSync(join(state,'.uclaw-schema-v25')),true);
+  assert.equal(existsSync(join(state,'.uclaw-schema-v48')),true);
   assert.deepEqual(await upgradeSessionSchema(root,()=>assert.fail('doctor called again')),{upgraded:false});
 });
 test('failed or incomplete doctor never reports success and retains backup',async t=>{
@@ -72,4 +72,29 @@ test('failed or incomplete doctor never reports success and retains backup',asyn
   await assert.rejects(upgradeSessionSchema(root,async()=>{throw Error('fixture failed');}),/fixture failed/);
   await assert.rejects(upgradeSessionSchema(root,async()=>{}),/incomplete/);
   assert.equal((await readdir(join(root,'data/backups'))).length,2);
+});
+
+test('v2.5 split roots: engine in host cache, state on the stick',async t=>{
+  const engine=await mkdtemp(join(tmpdir(),'uclaw-engine-root-'));
+  const portable=await mkdtemp(join(tmpdir(),'uclaw-stick-root-'));
+  t.after(()=>Promise.all([rm(engine,{recursive:true,force:true}),rm(portable,{recursive:true,force:true})]));
+  const state=join(portable,'data/.openclaw'),sessions=join(state,'agents/main/sessions');
+  await mkdir(sessions,{recursive:true});
+  await writeFile(join(state,'openclaw.json'),'{"gateway":{"mode":"local"}}');
+  await writeFile(join(sessions,'legacy.jsonl'),'{"role":"user"}\n');
+  let doctorState='';
+  const result=await upgradeSessionSchema(engine,state,async(_engineRoot,_logFile,doctorStateDir)=>{
+    doctorState=doctorStateDir;
+    const agent=join(state,'agents/main/agent');
+    await mkdir(agent,{recursive:true});
+    const db=new DatabaseSync(join(agent,'openclaw-agent.sqlite'));
+    db.exec('PRAGMA user_version=48;');db.close();
+    await rm(sessions,{recursive:true,force:true});
+  });
+  assert.equal(doctorState,state,'doctor must receive the stick state dir');
+  assert.equal(result.upgraded,true);
+  assert.equal(existsSync(join(state,'.uclaw-schema-v48')),true);
+  assert.equal(existsSync(join(engine,'data')),false,'engine root must not receive state');
+  const backups=await readdir(join(portable,'data/backups'));
+  assert.equal(backups.length,1,'backup must stay next to the stick state');
 });

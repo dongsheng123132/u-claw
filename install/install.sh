@@ -8,7 +8,7 @@
 # Release checklist: install/README.md -> "发版时如何更新固定版本与校验和".
 set -euo pipefail
 
-NODE_VERSION="v24.22.1"
+NODE_VERSION="v24.24.0"
 
 # --- Pinned install source -------------------------------------------------
 # PINNED_UCLAW_REF     immutable commit the installer downloads (not a branch).

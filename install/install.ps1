@@ -6,7 +6,7 @@
 # before anything is unpacked, so this script never follows a mutable branch.
 # Release checklist: install/README.md -> "发版时如何更新固定版本与校验和".
 $ErrorActionPreference = 'Stop'
-$NODE_VERSION = "v24.22.1"
+$NODE_VERSION = "v24.24.0"
 
 # --- Pinned install source -------------------------------------------------
 # $PinnedUclawRef    immutable commit the installer downloads (not a branch).
