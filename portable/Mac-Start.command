@@ -86,7 +86,7 @@ if [ -f "$UCLAW_DIR/lib/engine-host.sh" ]; then
     rm -f "$_engine_env" 2>/dev/null
 fi
 if [ "$UCLAW_ENGINE_SOURCE" != "legacy" ]; then
-    NODE_DIR="$(dirname "$NODE_BIN")"
+    NODE_DIR="$(dirname "$(dirname "$NODE_BIN")")"
     echo -e "  ${GREEN}Engine:${NC} $UCLAW_ENGINE_SOURCE ($UCLAW_ENGINE_ROOT)"
 fi
 

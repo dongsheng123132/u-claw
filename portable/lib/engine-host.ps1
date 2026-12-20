@@ -57,9 +57,8 @@ if (Test-Path -LiteralPath $versionFile -PathType Leaf) {
 $archive = ''
 if ($version) { $archive = Join-Path $rootFull ('engine-' + $version + '.tar.gz') }
 
-# Legacy layout (no engine archive): behave exactly like v2.4.x.
-if (-not $version -or -not (Test-Path -LiteralPath $archive -PathType Leaf)) {
-    # Filesystem of the stick: only NTFS is the supported path; the launcher switches
+# Filesystem of the stick: only NTFS is the supported path; the launcher switches
+# to compat mode on exFAT/FAT32. Emit it on every path (v2.5 archive + legacy).
 $stickFs = ''
 try {
   $rootPath = $rootFull.TrimEnd('\')
@@ -72,7 +71,9 @@ try {
 } catch { $stickFs = '' }
 Emit 'UCLAW_STICK_FS' $stickFs
 
-Emit 'UCLAW_ENGINE_SOURCE' 'legacy'
+# Legacy layout (no engine archive): behave exactly like v2.4.x.
+if (-not $version -or -not (Test-Path -LiteralPath $archive -PathType Leaf)) {
+    Emit 'UCLAW_ENGINE_SOURCE' 'legacy'
     Emit 'UCLAW_ENGINE_ROOT' $rootFull
     exit 0
 }

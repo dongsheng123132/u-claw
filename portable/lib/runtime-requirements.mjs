@@ -6,8 +6,11 @@ export function supportsNode(version) {
   const match = String(version).match(/^v?(\d+)\.(\d+)\.(\d+)/);
   if (!match) return false;
   const [, major, minor, patch] = match.map(Number);
-  if (major === 24) return minor > 22 || (minor === 22 && patch >= 1);
-  if (major === 26) return minor > 12 || (minor === 12 && patch >= 1);
+  // OpenClaw 2026.12.16 runs on 24.16+, but its startup warning asks for the
+  // 2026-12-09 Node security fixes (24.24.0+ / 26.15.1+). Keep the gate at the
+  // secure floor so legacy sticks with an older bundled Node get repaired.
+  if (major === 24) return minor > 24 || (minor === 24 && patch >= 0);
+  if (major === 26) return minor > 15 || (minor === 15 && patch >= 1);
   return major > 26;
 }
 

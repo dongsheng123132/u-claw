@@ -682,16 +682,16 @@ jobs:
             - 默认使用虾盘云（设备钱包 / 填自己的虾盘云 Key），一键领取、充值
             - **支持自己的 API Key**：配置页可选 DeepSeek / Kimi / 智谱 GLM / 通义 / 豆包 / MiniMax / OpenAI / Claude / Groq / 硅基流动，或「自定义 · OpenAI 兼容」填任意 API 地址 + 模型 + Key
             - 想用虾盘云中转站（一个 Key 调用国内外全部模型、免翻墙）：先到 https://cloud.u-claw.org 注册并创建 Key
-            - OpenClaw runtime: `${{ steps.openclaw_version.outputs.version }}`
+            - OpenClaw runtime: `${{ steps.openclaw_version.outputs.version }}` / Node.js `24.24.0`
 
             ### 下载
 
-            - **Windows 便携完整版（U 盘版）**：`u-claw-portable-windows-*.zip`，已预装 Node.js + OpenClaw。解压到 U 盘后双击 `Windows-Start.bat` 启动（默认进系统浏览器 WebUI，首屏可选「进入 Dashboard / 配置 · 改模型」）。
+            - **Windows 便携完整版（U 盘版）**：`u-claw-portable-windows-*.zip`，已预装 Node.js + OpenClaw。解压到 U 盘后双击 `Windows-Start.bat` 启动（默认打开 WebView2 壳 `U-Claw-Shell.exe`，缺壳时回退系统浏览器；首屏可进 Dashboard / 配置）。
             - **macOS 便携版（Apple Silicon）**：`u-claw-portable-mac-arm64-*.zip`，解压后双击 `Mac-Start.command`。
 
             ### 本版要点
 
-            - 启动链回到「浏览器 WebUI 为主」：双击即开首屏选择页，配置入口不再被藏；WebView2 壳 / Edge App 降级为可选入口，另附 Windows 托盘 `app/tray/U-Claw-Tray.exe`
+            - 默认 UI 为 `U-Claw-Shell.exe`（WebView2 壳，带钱包余额/充值胶囊）；`Windows-App.bat` / `Windows-WebView.bat` 为可选入口，壳缺失时回退系统浏览器；Windows 托盘为包根目录的 `U-Claw-Tray.exe`
             - 每支盘首启生成**随机 gateway token**（`data/.openclaw/gateway-token`），只监听 127.0.0.1；旧盘的固定 `uclaw` 自动迁移并留 `.bak`
             - 更新检查支持通道：默认 `stable`，`data/.openclaw/update-channel.json` 写 `{"channel":"extended-stable"}` 跟随上游 LTS
             - 新增 `Windows-Config.bat`：随时直达配置中心（虾盘云设备钱包 / 模型 Key / 渠道）

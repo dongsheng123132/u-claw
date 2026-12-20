@@ -45,6 +45,7 @@ set "UCLAW_ENGINE_ENV=%TEMP%\uclaw-engine-%RANDOM%-%RANDOM%.env"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%UCLAW_DIR%lib\engine-host.ps1" "%UCLAW_DIR%." > "%UCLAW_ENGINE_ENV%" 2>nul
 if not exist "%UCLAW_ENGINE_ENV%" goto :uclaw_engine_resolved
 for /f "usebackq tokens=1,* delims==" %%a in ("%UCLAW_ENGINE_ENV%") do (
+    if "%%a"=="UCLAW_STICK_FS" set "UCLAW_STICK_FS=%%b"
     if "%%a"=="UCLAW_ENGINE_SOURCE" set "UCLAW_ENGINE_SOURCE=%%b"
     if "%%a"=="UCLAW_ENGINE_ROOT" set "UCLAW_ENGINE_ROOT=%%b"
     if "%%a"=="UCLAW_NODE_BIN" set "NODE_BIN=%%b"

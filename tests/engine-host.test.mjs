@@ -1,7 +1,7 @@
-import { readFileSync, existsSync, mkdtempSync, symlinkSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, symlinkSync, writeFileSync, mkdirSync, chmodSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -232,6 +232,26 @@ test('exFAT/FAT32 drives fall back to compat mode instead of the supported path'
   assert.match(cache, /UCLAW_STATE_LINKED=/, 'the launcher can log whether the link worked');
 });
 
+test('v2.5 archive path still reports stick filesystem to the Windows compat gate', () => {
+  // The first v2.5 draft emitted UCLAW_STICK_FS only in the legacy branch and the
+  // launcher never parsed it, so exFAT/FAT32 compat state redirection was dead.
+  const ps1 = read('portable', 'lib', 'engine-host.ps1');
+  const emit = ps1.indexOf("Emit 'UCLAW_STICK_FS' $stickFs");
+  const legacy = ps1.indexOf('# Legacy layout');
+  assert.ok(emit > 0 && legacy > emit, 'stick filesystem must be emitted before the legacy early return');
+
+  const bat = read('portable', 'Windows-Start.bat');
+  assert.match(bat, /if "%%a"=="UCLAW_STICK_FS" set "UCLAW_STICK_FS=%%b"/,
+    'Windows-Start.bat must parse UCLAW_STICK_FS from the engine resolver output');
+});
+
+test('macOS launcher keeps NODE_DIR at the runtime root for v2.5 engine paths', () => {
+  // NODE_BIN is <engine>/app/runtime/node-mac-arm64/bin/node; NODE_DIR must stay
+  // at .../node-mac-arm64 so PATH=$NODE_DIR/bin and $NODE_DIR/bin/npm are valid.
+  const sh = read('portable', 'Mac-Start.command');
+  assert.match(sh, /NODE_DIR="\$\(dirname "\$\(dirname "\$NODE_BIN"\)"\)"/);
+});
+
 test('the official shell carries a persistent wallet chip and the launcher prefers it', () => {
   const shell = read('shell', 'main_windows.go');
   assert.match(shell, /walletChipScript/, 'the chip is injected into the official Control UI');
@@ -246,4 +266,28 @@ test('the official shell carries a persistent wallet chip and the launcher prefe
 
   const server = read('portable', 'config-server', 'server.js');
   assert.match(server, /api\/wallet\/open-recharge/, 'the endpoint exists');
+});
+
+test('engine-host.sh falls back to legacy layout on an Intel Mac', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'uclaw-intel-engine-'));
+  try {
+    const root = join(scratch, 'stick');
+    mkdirSync(root);
+    writeFileSync(join(root, 'OPENCLAW_VERSION'), '2026.12.16\n');
+    writeFileSync(join(root, 'engine-2026.12.16.tar.gz'), 'placeholder');
+    const bin = join(scratch, 'bin');
+    mkdirSync(bin);
+    const fakeUname = join(bin, 'uname');
+    writeFileSync(fakeUname, '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Darwin; else echo x86_64; fi\n');
+    chmodSync(fakeUname, 0o755);
+    const result = spawnSync('bash', [join(repoRoot, 'portable/lib/engine-host.sh'), root], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /UCLAW_ENGINE_SOURCE=legacy/);
+    assert.match(result.stdout, /UCLAW_ENGINE_ROOT=/);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 });

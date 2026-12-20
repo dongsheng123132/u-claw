@@ -37,6 +37,17 @@ if [ -z "$VERSION" ] || [ ! -f "$ARCHIVE" ]; then
   exit 0
 fi
 
+# The macOS engine archive ships only the Apple Silicon Node runtime. Intel Macs
+# use the legacy loose app/ layout; Mac-Start.command then runs setup.sh, which
+# downloads node-mac-x64 and the matching core for that machine.
+HOST_OS=$(uname -s 2>/dev/null || echo unknown)
+HOST_ARCH=$(uname -m 2>/dev/null || echo unknown)
+if [ "$HOST_OS" = "Darwin" ] && [ "$HOST_ARCH" != "arm64" ]; then
+  emit UCLAW_ENGINE_SOURCE legacy
+  emit UCLAW_ENGINE_ROOT "$ROOT"
+  exit 0
+fi
+
 MODE="${UCLAW_ENGINE_MODE:-auto}"
 MODE=$(printf '%s' "$MODE" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
 case "$MODE" in
