@@ -12,7 +12,7 @@ on:
         required: false
         default: "release"
       release_tag:
-        description: "Release tag to take the runtime from (e.g. v2.5.0-rc4). Empty = script default (v2.5.0-rc4)"
+        description: "Release tag to take the runtime from (e.g. v2.5.0). Empty = script default (v2.5.0)"
         required: false
         default: ""
   pull_request:
